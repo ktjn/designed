@@ -131,6 +131,102 @@ describe("Calendar", () => {
     expect(enabledDay.disabled).toBe(false);
   });
 
+  it("moves focus past disabled days across a month boundary in both directions", async () => {
+    const user = userEvent.setup();
+    render(
+      <Calendar
+        defaultValue="2026-01-30"
+        min="2026-01-30"
+        max="2026-02-02"
+        isDateDisabled={(iso) => iso === "2026-01-31" || iso === "2026-02-01"}
+      />,
+    );
+
+    screen.getByRole("button", { name: "2026-01-30" }).focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "2026-01-30" }),
+    );
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "2026-02-02" }),
+    );
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "2026-02-02" }),
+    );
+    await user.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "2026-01-30" }),
+    );
+  });
+
+  it("crosses a longer disabled span within the date bounds", async () => {
+    const user = userEvent.setup();
+    render(
+      <Calendar
+        defaultValue="2026-01-01"
+        min="2026-01-01"
+        max="2026-03-01"
+        isDateDisabled={(iso) => iso > "2026-01-01" && iso < "2026-03-01"}
+      />,
+    );
+
+    screen.getByRole("button", { name: "2026-01-01" }).focus();
+    await user.keyboard("{ArrowRight}");
+    const march = screen.getByRole("table", { name: "March 2026" });
+    expect(march.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "2026-03-01",
+    );
+  });
+
+  it.each([
+    ["0100-01-01", "ArrowLeft"],
+    ["9999-12-31", "ArrowRight"],
+  ])("keeps focus at the supported ISO boundary %s", async (iso, key) => {
+    const user = userEvent.setup();
+    render(<Calendar defaultValue={iso} />);
+
+    const day = screen.getByRole("button", { name: iso });
+    day.focus();
+    await user.keyboard(`{${key}}`);
+    expect(document.activeElement).toBe(day);
+  });
+
+  it("keeps focus on the day if no nearby dates are enabled", async () => {
+    const user = userEvent.setup();
+    render(
+      <Calendar
+        defaultValue="2026-05-15"
+        isDateDisabled={(iso) => iso !== "2026-05-15"}
+      />,
+    );
+
+    const enabledDay = screen.getByRole("button", { name: "2026-05-15" });
+    enabledDay.focus();
+    await user.keyboard("{ArrowRight}{ArrowDown}{PageDown}{Home}{End}");
+    expect(document.activeElement).toBe(enabledDay);
+    expect(enabledDay.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("does not move down to an enabled day beyond the arrow search limit", async () => {
+    const user = userEvent.setup();
+    render(
+      <Calendar
+        defaultValue="2026-01-01"
+        isDateDisabled={(iso) => iso !== "2026-01-01" && iso !== "2027-01-07"}
+      />,
+    );
+
+    const enabledDay = screen.getByRole("button", { name: "2026-01-01" });
+    enabledDay.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "2026-01-01",
+    );
+  });
+
   it("supports a controlled month independent of the selected value", async () => {
     const user = userEvent.setup();
     const onMonthChange = vi.fn();

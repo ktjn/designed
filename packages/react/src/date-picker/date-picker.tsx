@@ -14,7 +14,10 @@ import {
   parseIsoDate,
   type WeekdayIndex,
 } from "../calendar/calendar.js";
-import { useI18nMessage } from "../designed-provider/i18n-provider.js";
+import {
+  useI18nMessage,
+  useI18nMessages,
+} from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import {
   useDialogPortalContainer,
@@ -70,28 +73,6 @@ function defaultFormatValidationMessage(
   return `Date must be on or before ${max}`;
 }
 
-function validateDateText(
-  text: string,
-  min: string | undefined,
-  max: string | undefined,
-  formatMessage: (
-    kind: "invalid" | "min" | "max",
-    context: { min?: string; max?: string },
-  ) => string,
-): string {
-  if (text === "") return "";
-  if (!parseIsoDate(text)) {
-    return formatMessage("invalid", { min, max });
-  }
-  if (min && text < min) {
-    return formatMessage("min", { min, max });
-  }
-  if (max && text > max) {
-    return formatMessage("max", { min, max });
-  }
-  return "";
-}
-
 export function DatePicker({
   ref,
   mode = "single",
@@ -144,6 +125,8 @@ export function DatePicker({
     nextMonthLabel,
     "Next month",
   );
+  const disabledDateMessage =
+    useI18nMessages().disabledDate?.trim() || "Choose an available date";
   const field = useFieldContext();
   const resolvedId = useFieldControlId(id);
   const resolvedDisabled = disabled ?? field?.disabled ?? false;
@@ -167,12 +150,21 @@ export function DatePicker({
     }
   }, [value]);
 
-  const validationMessage = validateDateText(
-    draft,
-    min,
-    max,
-    formatValidationMessage,
-  );
+  function getValidationMessage(text: string) {
+    if (text === "") return "";
+    if (!parseIsoDate(text)) {
+      return formatValidationMessage("invalid", { min, max });
+    }
+    if (min && text < min) {
+      return formatValidationMessage("min", { min, max });
+    }
+    if (max && text > max) {
+      return formatValidationMessage("max", { min, max });
+    }
+    return isDateDisabled?.(text) ? disabledDateMessage : "";
+  }
+
+  const validationMessage = getValidationMessage(draft);
 
   useLayoutEffect(() => {
     inputRef.current?.setCustomValidity(validationMessage);
@@ -211,7 +203,7 @@ export function DatePicker({
   function handleTextChange(next: string) {
     if (readOnly || resolvedDisabled) return;
     setDraft(next);
-    const error = validateDateText(next, min, max, formatValidationMessage);
+    const error = getValidationMessage(next);
     inputRef.current?.setCustomValidity(error);
     if (error === "") {
       setValidationFailed(false);
@@ -223,9 +215,8 @@ export function DatePicker({
   }
 
   function handleCommit() {
-    const error = validateDateText(draft, min, max, formatValidationMessage);
-    inputRef.current?.setCustomValidity(error);
-    setValidationFailed(error !== "");
+    inputRef.current?.setCustomValidity(validationMessage);
+    setValidationFailed(validationMessage !== "");
   }
 
   function handleBlur(event: FocusEvent<HTMLInputElement>) {
@@ -316,6 +307,7 @@ export function DatePicker({
         >
           <BasePopover.Popup
             data-slot="date-picker-content"
+            aria-label={resolvedOpenCalendarLabel}
             className={styles.popup}
           >
             {isRangeMode ? (

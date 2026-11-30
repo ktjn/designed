@@ -20,8 +20,11 @@ import {
   Switch,
   Table,
   Tag,
+  useSidebar,
 } from "@ktjn/designed-react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
+import styles from "./blocks.module.css";
 
 const meta: Meta = {
   title: "Blocks",
@@ -125,8 +128,8 @@ export const SettingsPage: Story = {
             </Card.Description>
           </Card.Header>
           <Card.Content>
-            <Grid columns={2} gap="md">
-              <Field>
+            <Grid minItemWidth="15rem" gap="md">
+              <Field className={styles.settingsField}>
                 <Field.Label>Workspace URL</Field.Label>
                 <InputGroup>
                   <InputGroup.Addon>https://</InputGroup.Addon>
@@ -134,7 +137,7 @@ export const SettingsPage: Story = {
                   <InputGroup.Addon align="end">.app</InputGroup.Addon>
                 </InputGroup>
               </Field>
-              <Field>
+              <Field className={styles.settingsField}>
                 <Field.Label>Renewal date</Field.Label>
                 <DatePicker defaultValue="2026-09-01" />
               </Field>
@@ -175,30 +178,44 @@ export const SettingsPage: Story = {
   ),
 };
 
+function DashboardNavigation() {
+  const { setMobileOpen } = useSidebar();
+
+  return (
+    <Sidebar.Content>
+      <Sidebar.Group>
+        <Sidebar.GroupLabel>Overview</Sidebar.GroupLabel>
+        <Sidebar.Item
+          href="#metrics"
+          icon={<InfoIcon aria-hidden />}
+          onClick={() => setMobileOpen(false)}
+        >
+          Metrics
+        </Sidebar.Item>
+        <Sidebar.Item
+          href="#releases"
+          icon={<CalendarIcon aria-hidden />}
+          onClick={() => setMobileOpen(false)}
+        >
+          Releases
+        </Sidebar.Item>
+      </Sidebar.Group>
+    </Sidebar.Content>
+  );
+}
+
+const sampleComponentCount = 59;
+
 export const DashboardShell: Story = {
   render: () => (
     <div style={{ border: "1px solid var(--ds-color-border-default)" }}>
       <Sidebar.Provider defaultOpen>
-        <Sidebar aria-label="Dashboard navigation">
+        <Sidebar
+          className={styles.dashboardSidebar}
+          aria-label="Dashboard navigation"
+        >
           <Sidebar.Header>Design Ops</Sidebar.Header>
-          <Sidebar.Content>
-            <Sidebar.Group>
-              <Sidebar.GroupLabel>Overview</Sidebar.GroupLabel>
-              <Sidebar.Item
-                href="#metrics"
-                active
-                icon={<InfoIcon aria-hidden />}
-              >
-                Metrics
-              </Sidebar.Item>
-              <Sidebar.Item
-                href="#releases"
-                icon={<CalendarIcon aria-hidden />}
-              >
-                Releases
-              </Sidebar.Item>
-            </Sidebar.Group>
-          </Sidebar.Content>
+          <DashboardNavigation />
           <Sidebar.Footer>v0.3.0</Sidebar.Footer>
         </Sidebar>
         <Sidebar.Inset>
@@ -212,7 +229,12 @@ export const DashboardShell: Story = {
                 wrap
               >
                 <Stack direction="horizontal" align="center" gap="md">
-                  <Sidebar.Trigger />
+                  <span className={styles.desktopTrigger}>
+                    <Sidebar.Trigger />
+                  </span>
+                  <span className={styles.mobileTrigger}>
+                    <Sidebar.Trigger mobile />
+                  </span>
                   <h1
                     style={{
                       margin: 0,
@@ -223,7 +245,7 @@ export const DashboardShell: Story = {
                     Component Health
                   </h1>
                 </Stack>
-                <div style={{ inlineSize: "16rem" }}>
+                <div className={styles.dashboardFilter}>
                   <InputGroup>
                     <InputGroup.Addon>
                       <SearchIcon aria-hidden />
@@ -240,6 +262,7 @@ export const DashboardShell: Story = {
               </Stack>
 
               <h2
+                id="metrics"
                 style={{
                   margin: 0,
                   fontSize: "var(--ds-font-size-100)",
@@ -247,20 +270,20 @@ export const DashboardShell: Story = {
                   color: "var(--ds-color-foreground-muted)",
                 }}
               >
-                Key metrics
+                Sample metrics
               </h2>
 
-              <Grid columns={3} gap="md">
+              <Grid minItemWidth="12rem" gap="md">
                 <Card>
                   <Card.Header>
-                    <Card.Title>59</Card.Title>
+                    <Card.Title>{sampleComponentCount}</Card.Title>
                     <Card.Description>Published components</Card.Description>
                   </Card.Header>
                 </Card>
                 <Card>
                   <Card.Header>
                     <Card.Title>100%</Card.Title>
-                    <Card.Description>WCAG AA & axe pass rate</Card.Description>
+                    <Card.Description>Component checks passed</Card.Description>
                   </Card.Header>
                 </Card>
                 <Card>
@@ -277,8 +300,8 @@ export const DashboardShell: Story = {
                 <Tag variant="neutral">Forced Colors</Tag>
               </Stack>
 
-              <Table>
-                <Table.Caption>Recent package releases</Table.Caption>
+              <Table id="releases" className={styles.releaseTable}>
+                <Table.Caption>Sample package releases</Table.Caption>
                 <Table.Header>
                   <Table.Row>
                     <Table.Head>Package</Table.Head>
@@ -299,7 +322,7 @@ export const DashboardShell: Story = {
                     <Table.Cell>
                       <Badge variant="success">Published</Badge>
                     </Table.Cell>
-                    <Table.Cell>59 components</Table.Cell>
+                    <Table.Cell>{sampleComponentCount} components</Table.Cell>
                   </Table.Row>
                 </Table.Body>
               </Table>
@@ -309,4 +332,90 @@ export const DashboardShell: Story = {
       </Sidebar.Provider>
     </div>
   ),
+};
+
+const narrowViewports = {
+  compactPhone: {
+    name: "Compact phone",
+    styles: { width: "320px", height: "760px" },
+  },
+  phone: {
+    name: "Phone",
+    styles: { width: "375px", height: "760px" },
+  },
+};
+
+async function expectPageToFit(width: number) {
+  const { clientWidth, scrollWidth } = document.documentElement;
+  await expect(window.innerWidth).toBe(width);
+  await expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}
+
+export const SettingsPageCompactPhone: Story = {
+  ...SettingsPage,
+  globals: { viewport: { value: "compactPhone" } },
+  parameters: { viewport: { options: narrowViewports } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectPageToFit(320);
+    const url = canvas.getByRole("textbox", { name: "Workspace URL" });
+    const date = canvas.getByRole("textbox", { name: "Renewal date" });
+    await expect(date.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      url.getBoundingClientRect().bottom,
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Choose date" }));
+    const picker = await within(document.body).findByRole("dialog", {
+      name: "Choose date",
+    });
+    const calendar = within(picker).getByRole("table", {
+      name: "September 2026",
+    });
+    await expect(calendar).toBeVisible();
+    const { left, right } = calendar.getBoundingClientRect();
+    await expect(left).toBeGreaterThanOrEqual(0);
+    await expect(right).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+export const DashboardShellPhone: Story = {
+  ...DashboardShell,
+  globals: { viewport: { value: "phone" }, colorScheme: "dark" },
+  parameters: { viewport: { options: narrowViewports } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectPageToFit(375);
+    const count = canvas.getByText("Published components");
+    const checks = canvas.getByText("Component checks passed");
+    await expect(checks.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      count.getBoundingClientRect().bottom,
+    );
+    const trigger = canvas.getByRole("button", { name: "Toggle sidebar" });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      canvas.getByRole("textbox", { name: "Filter components" }),
+    ).toBeVisible();
+    await userEvent.click(trigger);
+    const navigation = await within(document.body).findByRole("dialog", {
+      name: "Navigation",
+    });
+    await expect(
+      within(navigation).getByRole("link", { name: "Metrics" }),
+    ).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(trigger);
+    const reopened = await within(document.body).findByRole("dialog", {
+      name: "Navigation",
+    });
+    const releasesLink = within(reopened).getByRole("link", {
+      name: "Releases",
+    });
+    await expect(releasesLink).toHaveAttribute("href", "#releases");
+    releasesLink.addEventListener("click", (event) => event.preventDefault(), {
+      once: true,
+    });
+    await userEvent.click(releasesLink);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  },
 };
