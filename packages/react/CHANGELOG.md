@@ -1,5 +1,11 @@
 # @ktjn/design-react
 
+## 0.8.1
+
+### Patch Changes
+
+- 7b06f00: Apply disabled-date rules to typed DatePicker values, label the calendar dialog, and keep Calendar keyboard navigation working across unavailable dates. Support stable keys and form values for object-valued Combobox items through `itemToStringValue`.
+
 ## 0.8.0
 
 ### Minor Changes
