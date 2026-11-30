@@ -1,6 +1,6 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@ktjn/designed-icons";
 import type { HTMLAttributes, KeyboardEvent, Ref } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import styles from "./calendar.module.css";
@@ -40,6 +40,7 @@ export interface CalendarProps
 }
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MAX_ARROW_SEARCH_DAYS = 366;
 
 export function parseIsoDate(iso: string | undefined): Date | null {
   if (!iso) return null;
@@ -85,13 +86,9 @@ function formatIsoDate(date: Date): string {
 }
 
 function addDays(date: Date, delta: number): Date {
-  return new Date(
-    Date.UTC(
-      date.getUTCFullYear(),
-      date.getUTCMonth(),
-      date.getUTCDate() + delta,
-    ),
-  );
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() + delta);
+  return result;
 }
 
 function addMonths(year: number, month: number, delta: number) {
@@ -242,6 +239,7 @@ export function Calendar({
     }
   }
   const buttonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const pendingFocusIso = useRef<string | null>(null);
 
   const resolvedWeekStartsOn = useMemo(
     () => resolveWeekStartsOn(locale, weekStartsOn),
@@ -280,6 +278,7 @@ export function Calendar({
 
   function isDisabledDate(iso: string): boolean {
     if (disabled) return true;
+    if (iso.length !== 10 || iso < "0100-01-01") return true;
     if (min && iso < min) return true;
     if (max && iso > max) return true;
     if (isDateDisabled?.(iso)) return true;
@@ -304,6 +303,14 @@ export function Calendar({
     );
     return firstEnabledInGrid ? formatIsoDate(firstEnabledInGrid) : focusedIso;
   })();
+
+  useLayoutEffect(() => {
+    const iso = pendingFocusIso.current;
+    pendingFocusIso.current = null;
+    if (iso === effectiveFocusedIso) {
+      buttonRefs.current.get(iso)?.focus();
+    }
+  });
 
   function selectDate(iso: string) {
     if (isDisabledDate(iso)) return;
@@ -332,11 +339,41 @@ export function Calendar({
 
   function moveFocusTo(target: Date) {
     const iso = formatIsoDate(target);
+    pendingFocusIso.current = iso;
     setView({ year: target.getUTCFullYear(), month: target.getUTCMonth() });
     setFocusedIso(iso);
-    queueMicrotask(() => {
-      buttonRefs.current.get(iso)?.focus();
-    });
+  }
+
+  function findEnabledDate(start: Date, step: number, daysToSearch: number) {
+    for (let offset = 0; offset < daysToSearch; offset += Math.abs(step)) {
+      const candidate = addDays(start, offset * Math.sign(step));
+      const year = candidate.getUTCFullYear();
+      if ((step < 0 && year < 100) || (step > 0 && year > 9999)) break;
+      const iso = formatIsoDate(candidate);
+      if (step < 0 && min && iso < min) break;
+      if (step > 0 && max && iso > max) break;
+      if (!isDisabledDate(iso)) return candidate;
+    }
+    return null;
+  }
+
+  function findEnabledDateInMonth(target: Date) {
+    const lastDay = new Date(
+      Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    const day = target.getUTCDate();
+    return (
+      findEnabledDate(target, 1, lastDay - day + 1) ??
+      findEnabledDate(addDays(target, -1), -1, day - 1)
+    );
+  }
+
+  function findNextEnabledDate(date: Date, step: number) {
+    return findEnabledDate(
+      addDays(date, step),
+      step,
+      MAX_ARROW_SEARCH_DAYS - Math.abs(step) + 1,
+    );
   }
 
   function shiftMonth(delta: number) {
@@ -352,39 +389,39 @@ export function Calendar({
     event: KeyboardEvent<HTMLButtonElement>,
     date: Date,
   ) {
-    let next: Date | null = null;
+    let next: Date | null;
     const offsetFromWeekStart =
       (date.getUTCDay() - resolvedWeekStartsOn + 7) % 7;
     switch (event.key) {
       case "ArrowLeft":
-        next = addDays(date, -1);
+        next = findNextEnabledDate(date, -1);
         break;
       case "ArrowRight":
-        next = addDays(date, 1);
+        next = findNextEnabledDate(date, 1);
         break;
       case "ArrowUp":
-        next = addDays(date, -7);
+        next = findNextEnabledDate(date, -7);
         break;
       case "ArrowDown":
-        next = addDays(date, 7);
+        next = findNextEnabledDate(date, 7);
         break;
       case "Home":
-        next = addDays(date, -offsetFromWeekStart);
+        next = findEnabledDate(addDays(date, -offsetFromWeekStart), 1, 7);
         break;
       case "End":
-        next = addDays(date, 6 - offsetFromWeekStart);
+        next = findEnabledDate(addDays(date, 6 - offsetFromWeekStart), -1, 7);
         break;
       case "PageUp":
-        next = addMonthsClamped(date, -1);
+        next = findEnabledDateInMonth(addMonthsClamped(date, -1));
         break;
       case "PageDown":
-        next = addMonthsClamped(date, 1);
+        next = findEnabledDateInMonth(addMonthsClamped(date, 1));
         break;
       default:
         return;
     }
     event.preventDefault();
-    moveFocusTo(next);
+    if (next) moveFocusTo(next);
   }
 
   const classes = [styles.root, className].filter(Boolean).join(" ");

@@ -539,13 +539,14 @@ export interface ComboboxRootProps<Value = unknown, Multiple extends boolean | u
     readOnly?: boolean;
     name?: string;
     items: ReadonlyArray<ComboboxItem<Value>>;
+    itemToStringValue?: (value: Value) => string;
     filter?: ((item: ComboboxItem<Value>, query: string) => boolean) | null;
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, eventDetails?: ChangeEventDetails) => void;
     children?: ReactNode;
 }
-declare function ComboboxRoot<Value = unknown, Multiple extends boolean | undefined = false>({ value, defaultValue, onValueChange, onInputValueChange, disabled, items, multiple, filter, open, defaultOpen, onOpenChange, ...rest }: ComboboxRootProps<Value, Multiple>): import("react").JSX.Element;
+declare function ComboboxRoot<Value = unknown, Multiple extends boolean | undefined = false>({ value, defaultValue, onValueChange, onInputValueChange, disabled, items, itemToStringValue, multiple, filter, open, defaultOpen, onOpenChange, children, ...rest }: ComboboxRootProps<Value, Multiple>): import("react").JSX.Element;
 export type ComboboxSize = "small" | "medium" | "large";
 export interface ComboboxInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
     ref?: Ref<HTMLInputElement>;
@@ -877,6 +878,7 @@ export interface I18nMessages {
     previousMonth?: string;
     nextMonth?: string;
     openCalendar?: string;
+    disabledDate?: string;
     empty?: string;
     remove?: string;
     getRemoveLabel?: (label: string) => string;

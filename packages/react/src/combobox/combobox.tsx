@@ -5,6 +5,7 @@ import type {
   ReactNode,
   Ref,
 } from "react";
+import { createContext, useContext } from "react";
 import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import type { OverlayFocusTarget } from "../dialog/overlay-focus.js";
 import {
@@ -15,6 +16,9 @@ import {
 import { useFieldContext, useFieldControlId } from "../field/field-context.js";
 import type { ChangeEventDetails } from "../shared/change-event-details.js";
 import styles from "./combobox.module.css";
+
+const ComboboxValueSerializerContext =
+  createContext<(value: unknown) => string>(String);
 
 export interface ComboboxItem<Value> {
   label: string;
@@ -47,6 +51,7 @@ export interface ComboboxRootProps<
   readOnly?: boolean;
   name?: string;
   items: ReadonlyArray<ComboboxItem<Value>>;
+  itemToStringValue?: (value: Value) => string;
   filter?: ((item: ComboboxItem<Value>, query: string) => boolean) | null;
   open?: boolean;
   defaultOpen?: boolean;
@@ -64,11 +69,13 @@ function ComboboxRoot<
   onInputValueChange,
   disabled,
   items,
+  itemToStringValue = String,
   multiple,
   filter,
   open,
   defaultOpen,
   onOpenChange,
+  children,
   ...rest
 }: ComboboxRootProps<Value, Multiple>) {
   const field = useFieldContext();
@@ -100,7 +107,9 @@ function ComboboxRoot<
         multiple={multiple}
         disabled={disabled ?? field?.disabled}
         itemToStringLabel={(item: ComboboxItem<Value>) => item.label}
-        itemToStringValue={(item: ComboboxItem<Value>) => String(item.value)}
+        itemToStringValue={(item: ComboboxItem<Value>) =>
+          itemToStringValue(item.value)
+        }
         isItemEqualToValue={(
           item: ComboboxItem<Value>,
           other: ComboboxItem<Value>,
@@ -145,7 +154,13 @@ function ComboboxRoot<
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
         {...rest}
-      />
+      >
+        <ComboboxValueSerializerContext
+          value={itemToStringValue as (value: unknown) => string}
+        >
+          {children}
+        </ComboboxValueSerializerContext>
+      </BaseCombobox.Root>
     </PortalActivityContext.Provider>
   );
 }
@@ -214,6 +229,7 @@ function ComboboxContent<Value = unknown>({
   ...rest
 }: ComboboxContentProps<Value>) {
   const { container, scopeRef } = useDialogPortalContainer();
+  const itemToStringValue = useContext(ComboboxValueSerializerContext);
   const dictEmptyMessage = useI18nMessage("empty", undefined, "No results");
   const resolvedEmptyMessage = emptyMessage ?? dictEmptyMessage;
   return (
@@ -243,7 +259,7 @@ function ComboboxContent<Value = unknown>({
             <BaseCombobox.List>
               {(item: ComboboxItem<Value>) => (
                 <BaseCombobox.Item
-                  key={String(item.value)}
+                  key={itemToStringValue(item.value)}
                   value={item}
                   disabled={item.disabled}
                   data-slot="combobox-item"

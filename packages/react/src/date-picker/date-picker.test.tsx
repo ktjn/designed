@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { Field } from "../field/field";
 import { DatePicker } from "./date-picker";
 
@@ -65,6 +66,59 @@ describe("DatePicker", () => {
     expect(onValueChange).toHaveBeenLastCalledWith("2026-05-15");
   });
 
+  it.each([
+    ["Välj ett tillgängligt datum", "Välj ett tillgängligt datum"],
+    ["", "Choose an available date"],
+  ])(
+    "rejects a typed date that the calendar disables (message=%j)",
+    async (message, expected) => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+      render(
+        <I18nProvider messages={{ disabledDate: message }}>
+          <form data-testid="date-form">
+            <DatePicker
+              aria-label="Booking date"
+              name="booking"
+              defaultValue="2026-05-15"
+              isDateDisabled={(iso) => iso === "2026-05-16"}
+              onValueChange={onValueChange}
+            />
+          </form>
+        </I18nProvider>,
+      );
+
+      const form = screen.getByTestId("date-form") as HTMLFormElement;
+      const input = screen.getByRole("textbox", {
+        name: "Booking date",
+      }) as HTMLInputElement;
+      await user.click(screen.getByRole("button", { name: "Choose date" }));
+      const disabledDay = (await screen.findByRole("button", {
+        name: "2026-05-16",
+      })) as HTMLButtonElement;
+      expect(disabledDay.disabled).toBe(true);
+      await user.keyboard("{Escape}");
+
+      await user.click(input);
+      input.select();
+      await user.paste("2026-05-16");
+      await user.tab();
+      expect(input.value).toBe("2026-05-16");
+      expect(form.checkValidity()).toBe(false);
+      expect(input.validationMessage).toBe(expected);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(onValueChange).not.toHaveBeenCalled();
+
+      await user.click(input);
+      input.select();
+      await user.paste("2026-05-18");
+      await user.tab();
+      expect(form.checkValidity()).toBe(true);
+      expect(new FormData(form).get("booking")).toBe("2026-05-18");
+      expect(onValueChange).toHaveBeenLastCalledWith("2026-05-18");
+    },
+  );
+
   it("enforces readOnly on both text input and calendar trigger", () => {
     render(
       <Field>
@@ -122,5 +176,23 @@ describe("DatePicker", () => {
       </Field>,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("has a named calendar dialog and no accessibility violations when open", async () => {
+    const user = userEvent.setup();
+    render(
+      <Field>
+        <Field.Label>Event date</Field.Label>
+        <DatePicker
+          defaultValue="2026-05-15"
+          openCalendarLabel="Choose event date"
+        />
+      </Field>,
+    );
+    await user.click(screen.getByRole("button", { name: "Choose event date" }));
+    const calendarDialog = await screen.findByRole("dialog", {
+      name: "Choose event date",
+    });
+    expect(await axe(calendarDialog)).toHaveNoViolations();
   });
 });

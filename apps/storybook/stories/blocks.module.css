@@ -1,0 +1,34 @@
+.settingsField {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dashboardFilter {
+  inline-size: min(16rem, 100%);
+}
+
+.desktopTrigger {
+  display: flex;
+}
+
+.mobileTrigger {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .dashboardSidebar[data-slot="sidebar"],
+  .desktopTrigger {
+    display: none;
+  }
+
+  .mobileTrigger {
+    display: flex;
+  }
+
+  .releaseTable :is(th, td) {
+    padding-inline: var(--ds-space-stack-sm);
+  }
+
+  .releaseTable td:first-child {
+    overflow-wrap: anywhere;
+  }
+}

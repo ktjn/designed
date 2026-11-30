@@ -6,6 +6,7 @@ export interface I18nMessages {
   previousMonth?: string;
   nextMonth?: string;
   openCalendar?: string;
+  disabledDate?: string;
   empty?: string;
   remove?: string;
   getRemoveLabel?: (label: string) => string;

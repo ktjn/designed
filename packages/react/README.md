@@ -30,6 +30,14 @@ export function Example() {
 
 `Select` uses a Base UI trigger and popup. Pass `name` for form submission and use `onValueChange` to handle updates. Use a native `<select>` when you need an `HTMLSelectElement` ref, the browser's native picker, or native `change` events.
 
+## Combobox with object values
+
+For object values, pass `itemToStringValue={(value) => value.id}` with a unique, stable string for each option. `Combobox` uses that string as the option key and as the submitted value when `name` is set. Use the objects from `items` for `value` or `defaultValue`.
+
+## Calendar and date entry
+
+Calendar arrow keys search up to 366 days for an enabled date within `min` and `max`. Up and Down stay on the same weekday. Use the month navigation buttons to cross longer gaps. DatePicker also applies `isDateDisabled` to typed dates. Set `I18nProvider`'s `disabledDate` message to localize the validation error.
+
 ## Clipboard controls
 
 Use `CopyButton size="xs"` or `size="sm"` for dense icon-only actions. Set `label` to identify what the button copies.

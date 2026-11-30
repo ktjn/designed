@@ -185,6 +185,47 @@ export const CustomItemRenderingInteraction: Story = {
   },
 };
 
+const objectItems = [
+  { value: { id: "plan-basic" }, label: "Basic" },
+  { value: { id: "plan-pro" }, label: "Pro" },
+];
+
+export const ObjectValuesInteraction: Story = {
+  render: () => (
+    <form aria-label="Plans">
+      <Combobox
+        items={objectItems}
+        name="plan"
+        itemToStringValue={(value) => value.id}
+      >
+        <Combobox.Input aria-label="Choose a plan" />
+        <Combobox.Content />
+      </Combobox>
+    </form>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const form = canvas.getByRole<HTMLFormElement>("form", { name: "Plans" });
+    const input = canvas.getByRole("combobox", { name: "Choose a plan" });
+    await userEvent.click(input);
+    const listbox = await within(document.body).findByRole("listbox");
+    const options = within(listbox);
+    const pro = options.getByRole("option", { name: "Pro" });
+
+    await userEvent.type(input, "pro");
+    await expect(options.getByRole("option")).toBe(pro);
+    await userEvent.click(pro);
+    await expect(new FormData(form).get("plan")).toBe("plan-pro");
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "basic");
+    await userEvent.click(
+      await within(document.body).findByRole("option", { name: "Basic" }),
+    );
+    await expect(new FormData(form).get("plan")).toBe("plan-basic");
+  },
+};
+
 function AsyncCombobox() {
   const [results, setResults] = useState(items);
   return (

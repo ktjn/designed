@@ -57,6 +57,32 @@ describe("Combobox", () => {
     );
   });
 
+  it("submits distinct serialized values for selected object items", () => {
+    const basic = { id: "plan-basic" };
+    const pro = { id: "plan-pro" };
+    render(
+      <form aria-label="Plans">
+        <Combobox
+          multiple
+          name="plan"
+          defaultValue={[basic, pro]}
+          items={[
+            { value: basic, label: "Basic" },
+            { value: pro, label: "Pro" },
+          ]}
+          itemToStringValue={(value: { id: string }) => value.id}
+        >
+          <Combobox.Input aria-label="Choose plans" />
+        </Combobox>
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Plans" });
+    expect(new FormData(form).getAll("plan")).toEqual([
+      "plan-basic",
+      "plan-pro",
+    ]);
+  });
+
   it("applies the large size class to the input", () => {
     render(
       <Combobox items={[{ value: "basic", label: "Basic" }]}>
