@@ -7,6 +7,13 @@ import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { IconProvider } from "../designed-provider/icon-provider.js";
 import { Calendar, type CalendarProps } from "./calendar";
 
+function calendarDay(iso: string, locale?: string) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "full",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
+
 function CustomChevronIcon(props: IconProps) {
   return <svg data-testid="custom-icon" {...props} />;
 }
@@ -19,7 +26,9 @@ describe("Calendar", () => {
       <Calendar defaultValue="2026-05-15" onValueChange={onValueChange} />,
     );
 
-    await user.click(screen.getByRole("button", { name: /2026-05-20/ }));
+    await user.click(
+      screen.getByRole("button", { name: calendarDay("2026-05-20") }),
+    );
     expect(onValueChange).toHaveBeenCalledWith("2026-05-20");
   });
 
@@ -36,18 +45,26 @@ describe("Calendar", () => {
     const user = userEvent.setup();
     const { rerender } = render(<Calendar value="2026-01-15" />);
 
-    expect(screen.getByRole("button", { name: "2026-01-15" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-01-15") }),
+    ).toBeTruthy();
 
     rerender(<Calendar value="2026-12-20" />);
-    const dec20 = screen.getByRole("button", { name: "2026-12-20" });
+    const dec20 = screen.getByRole("button", {
+      name: calendarDay("2026-12-20"),
+    });
     expect(dec20.getAttribute("aria-pressed")).toBe("true");
     expect(dec20.getAttribute("tabindex")).toBe("0");
 
     await user.click(screen.getByRole("button", { name: "Previous month" }));
-    expect(screen.getByRole("button", { name: "2026-11-15" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-11-15") }),
+    ).toBeTruthy();
 
     rerender(<Calendar value="2026-12-20" />);
-    expect(screen.getByRole("button", { name: "2026-11-15" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-11-15") }),
+    ).toBeTruthy();
   });
 
   it("navigates months and respects min/max bounds", async () => {
@@ -57,12 +74,14 @@ describe("Calendar", () => {
     );
 
     const beforeMin = screen.getByRole("button", {
-      name: /2026-05-09/,
+      name: calendarDay("2026-05-09"),
     }) as HTMLButtonElement;
     expect(beforeMin.disabled).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "Next month" }));
-    expect(screen.getByRole("button", { name: /2026-06-01/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-06-01") }),
+    ).toBeTruthy();
   });
 
   it("keeps an enabled day tabbable after navigating to another month", async () => {
@@ -71,9 +90,11 @@ describe("Calendar", () => {
 
     await user.click(screen.getByRole("button", { name: "Next month" }));
 
-    const tabbableDays = screen
-      .getAllByRole("button", { name: /^\d{4}-\d{2}-\d{2}$/ })
-      .filter((btn) => btn.getAttribute("tabindex") === "0");
+    const tabbableDays = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(
+        '[data-slot="calendar-day"][tabindex="0"]',
+      ),
+    );
     expect(tabbableDays).toHaveLength(1);
     expect((tabbableDays[0] as HTMLButtonElement).disabled).toBe(false);
   });
@@ -82,11 +103,15 @@ describe("Calendar", () => {
     const user = userEvent.setup();
     render(<Calendar defaultValue="2026-01-31" />);
 
-    const jan31 = screen.getByRole("button", { name: "2026-01-31" });
+    const jan31 = screen.getByRole("button", {
+      name: calendarDay("2026-01-31"),
+    });
     jan31.focus();
     await user.keyboard("{PageDown}");
 
-    const feb28 = screen.getByRole("button", { name: "2026-02-28" });
+    const feb28 = screen.getByRole("button", {
+      name: calendarDay("2026-02-28"),
+    });
     expect(feb28.getAttribute("tabindex")).toBe("0");
   });
 
@@ -97,19 +122,21 @@ describe("Calendar", () => {
     const headers = screen.getAllByRole("columnheader");
     expect(headers[0]?.textContent?.toLowerCase()).toMatch(/^m/);
 
-    const wed = screen.getByRole("button", { name: "2026-06-17" });
+    const wed = screen.getByRole("button", {
+      name: calendarDay("2026-06-17", "sv-SE"),
+    });
     wed.focus();
     await user.keyboard("{Home}");
     expect(
       screen
-        .getByRole("button", { name: "2026-06-15" })
+        .getByRole("button", { name: calendarDay("2026-06-15", "sv-SE") })
         .getAttribute("tabindex"),
     ).toBe("0");
 
     await user.keyboard("{End}");
     expect(
       screen
-        .getByRole("button", { name: "2026-06-21" })
+        .getByRole("button", { name: calendarDay("2026-06-21", "sv-SE") })
         .getAttribute("tabindex"),
     ).toBe("0");
   });
@@ -122,11 +149,11 @@ describe("Calendar", () => {
       />,
     );
     const disabledDay = screen.getByRole("button", {
-      name: "2026-05-16",
+      name: calendarDay("2026-05-16"),
     }) as HTMLButtonElement;
     expect(disabledDay.disabled).toBe(true);
     const enabledDay = screen.getByRole("button", {
-      name: "2026-05-17",
+      name: calendarDay("2026-05-17"),
     }) as HTMLButtonElement;
     expect(enabledDay.disabled).toBe(false);
   });
@@ -142,22 +169,22 @@ describe("Calendar", () => {
       />,
     );
 
-    screen.getByRole("button", { name: "2026-01-30" }).focus();
+    screen.getByRole("button", { name: calendarDay("2026-01-30") }).focus();
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "2026-01-30" }),
+      screen.getByRole("button", { name: calendarDay("2026-01-30") }),
     );
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "2026-02-02" }),
+      screen.getByRole("button", { name: calendarDay("2026-02-02") }),
     );
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "2026-02-02" }),
+      screen.getByRole("button", { name: calendarDay("2026-02-02") }),
     );
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "2026-01-30" }),
+      screen.getByRole("button", { name: calendarDay("2026-01-30") }),
     );
   });
 
@@ -172,11 +199,11 @@ describe("Calendar", () => {
       />,
     );
 
-    screen.getByRole("button", { name: "2026-01-01" }).focus();
+    screen.getByRole("button", { name: calendarDay("2026-01-01") }).focus();
     await user.keyboard("{ArrowRight}");
     const march = screen.getByRole("table", { name: "March 2026" });
     expect(march.contains(document.activeElement)).toBe(true);
-    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+    expect(document.activeElement?.getAttribute("data-date")).toBe(
       "2026-03-01",
     );
   });
@@ -188,7 +215,7 @@ describe("Calendar", () => {
     const user = userEvent.setup();
     render(<Calendar defaultValue={iso} />);
 
-    const day = screen.getByRole("button", { name: iso });
+    const day = screen.getByRole("button", { name: calendarDay(iso) });
     day.focus();
     await user.keyboard(`{${key}}`);
     expect(document.activeElement).toBe(day);
@@ -203,7 +230,9 @@ describe("Calendar", () => {
       />,
     );
 
-    const enabledDay = screen.getByRole("button", { name: "2026-05-15" });
+    const enabledDay = screen.getByRole("button", {
+      name: calendarDay("2026-05-15"),
+    });
     enabledDay.focus();
     await user.keyboard("{ArrowRight}{ArrowDown}{PageDown}{Home}{End}");
     expect(document.activeElement).toBe(enabledDay);
@@ -219,10 +248,12 @@ describe("Calendar", () => {
       />,
     );
 
-    const enabledDay = screen.getByRole("button", { name: "2026-01-01" });
+    const enabledDay = screen.getByRole("button", {
+      name: calendarDay("2026-01-01"),
+    });
     enabledDay.focus();
     await user.keyboard("{ArrowDown}");
-    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+    expect(document.activeElement?.getAttribute("data-date")).toBe(
       "2026-01-01",
     );
   });
@@ -237,12 +268,16 @@ describe("Calendar", () => {
         onMonthChange={onMonthChange}
       />,
     );
-    expect(screen.getByRole("button", { name: /2026-08-01/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-08-01") }),
+    ).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Next month" }));
     expect(onMonthChange).toHaveBeenCalledWith("2026-09");
     // Controlled month prop hasn't changed yet, so the view stays on August.
-    expect(screen.getByRole("button", { name: /2026-08-01/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-08-01") }),
+    ).toBeTruthy();
 
     rerender(
       <Calendar
@@ -251,12 +286,16 @@ describe("Calendar", () => {
         onMonthChange={onMonthChange}
       />,
     );
-    expect(screen.getByRole("button", { name: /2026-09-01/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-09-01") }),
+    ).toBeTruthy();
   });
 
   it("initializes the displayed month from defaultMonth when uncontrolled", () => {
     render(<Calendar defaultValue="2026-05-15" defaultMonth="2026-11" />);
-    expect(screen.getByRole("button", { name: /2026-11-01/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-11-01") }),
+    ).toBeTruthy();
   });
 
   it("selects a start then end date in range mode", async () => {
@@ -269,21 +308,29 @@ describe("Calendar", () => {
         onRangeValueChange={onRangeValueChange}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "2026-05-10" }));
+    await user.click(
+      screen.getByRole("button", { name: calendarDay("2026-05-10") }),
+    );
     expect(onRangeValueChange).toHaveBeenLastCalledWith({
       start: "2026-05-10",
       end: undefined,
     });
 
-    await user.click(screen.getByRole("button", { name: "2026-05-15" }));
+    await user.click(
+      screen.getByRole("button", { name: calendarDay("2026-05-15") }),
+    );
     expect(onRangeValueChange).toHaveBeenLastCalledWith({
       start: "2026-05-10",
       end: "2026-05-15",
     });
 
-    const start = screen.getByRole("button", { name: "2026-05-10" });
-    const end = screen.getByRole("button", { name: "2026-05-15" });
-    const between = screen.getByRole("button", { name: "2026-05-12" });
+    const start = screen.getByRole("button", {
+      name: calendarDay("2026-05-10"),
+    });
+    const end = screen.getByRole("button", { name: calendarDay("2026-05-15") });
+    const between = screen.getByRole("button", {
+      name: calendarDay("2026-05-12"),
+    });
     expect(start.hasAttribute("data-range-start")).toBe(true);
     expect(end.hasAttribute("data-range-end")).toBe(true);
     expect(between.hasAttribute("data-in-range")).toBe(true);
@@ -299,8 +346,12 @@ describe("Calendar", () => {
         onRangeValueChange={onRangeValueChange}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "2026-05-15" }));
-    await user.click(screen.getByRole("button", { name: "2026-05-10" }));
+    await user.click(
+      screen.getByRole("button", { name: calendarDay("2026-05-15") }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: calendarDay("2026-05-10") }),
+    );
     expect(onRangeValueChange).toHaveBeenLastCalledWith({
       start: "2026-05-10",
       end: "2026-05-15",
@@ -318,7 +369,9 @@ describe("Calendar", () => {
         onRangeValueChange={onRangeValueChange}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "2026-05-20" }));
+    await user.click(
+      screen.getByRole("button", { name: calendarDay("2026-05-20") }),
+    );
     expect(onRangeValueChange).toHaveBeenLastCalledWith({
       start: "2026-05-20",
       end: undefined,

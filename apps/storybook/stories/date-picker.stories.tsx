@@ -3,6 +3,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { expectEventuallyRemoved } from "./utils/expect-removed";
 
+function calendarDay(iso: string, locale?: string) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "full",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
+
 const meta: Meta<typeof DatePicker> = {
   title: "DatePicker",
   component: DatePicker,
@@ -43,7 +50,7 @@ export const SelectFromPopover: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Choose date" }));
     const day22 = await within(document.body).findByRole("button", {
-      name: /2026-06-22/,
+      name: calendarDay("2026-06-22"),
     });
     await userEvent.click(day22);
     await expect(canvas.getByLabelText("Start date")).toHaveValue("2026-06-22");
@@ -69,11 +76,11 @@ export const RangeModeInteraction: Story = {
     const startIso = isoDaysFromToday(1);
     const endIso = isoDaysFromToday(3);
     const start = await within(document.body).findByRole("button", {
-      name: new RegExp(startIso),
+      name: calendarDay(startIso),
     });
     await userEvent.click(start);
     const end = within(document.body).getByRole("button", {
-      name: new RegExp(endIso),
+      name: calendarDay(endIso),
     });
     await userEvent.click(end);
     await expectEventuallyRemoved(() =>
@@ -133,7 +140,7 @@ export const DisabledDatesInteraction: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Choose date" }));
     // 2026-06-20 is a Saturday.
     const saturday = await within(document.body).findByRole("button", {
-      name: /2026-06-20/,
+      name: calendarDay("2026-06-20"),
     });
     await expect(saturday).toBeDisabled();
     await userEvent.keyboard("{Escape}");

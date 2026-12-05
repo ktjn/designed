@@ -256,6 +256,15 @@ export function Calendar({
     [locale],
   );
 
+  const dayFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        dateStyle: "full",
+        timeZone: "UTC",
+      }),
+    [locale],
+  );
+
   const weekdayLabels = useMemo(() => {
     const formatter = new Intl.DateTimeFormat(locale, {
       weekday: "short",
@@ -536,7 +545,8 @@ export function Calendar({
                       type="button"
                       data-slot="calendar-day"
                       className={styles.day}
-                      aria-label={iso}
+                      aria-label={dayFormatter.format(day)}
+                      data-date={iso}
                       aria-pressed={selected}
                       tabIndex={tabStop}
                       disabled={dayDisabled}
