@@ -60,7 +60,7 @@ export const ScopedTheme: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Edit details" }));
     const dialog = await within(document.body).findByRole("dialog");
-    await expect(dialog).toHaveStyle({ backgroundColor: "rgb(24, 24, 27)" });
+    await expect(dialog).toHaveStyle({ backgroundColor: "rgb(24, 29, 36)" });
     await expect(getComputedStyle(dialog).overflowY).toBe("auto");
   },
 };

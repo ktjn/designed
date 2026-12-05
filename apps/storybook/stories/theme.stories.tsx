@@ -144,6 +144,7 @@ export const CustomBrand: Story = {
         @layer ds.tokens.brand {
           [data-brand="theme-story-custom"] {
             --ds-color-action-primary-default: #0f766e;
+            --ds-color-action-primary-foreground: #ffffff;
             --ds-color-border-focus: #0f766e;
             --ds-color-background-selected: #26443d;
           }
@@ -176,7 +177,7 @@ export const CustomBrand: Story = {
     ).toBe("rgb(38, 68, 61)");
     await expect(
       getComputedStyle(canvas.getByTestId("default-selection")).backgroundColor,
-    ).toBe("rgb(39, 39, 42)");
+    ).toBe("rgb(27, 33, 77)");
   },
 };
 
@@ -203,6 +204,6 @@ export const ExplicitScheme: Story = {
     ).toBe("rgb(255, 255, 255)");
     await expect(
       getComputedStyle(canvas.getByText("Explicit dark")).backgroundColor,
-    ).toBe("rgb(0, 0, 0)");
+    ).toBe("rgb(16, 20, 27)");
   },
 };
