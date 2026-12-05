@@ -6,6 +6,13 @@ import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { Field } from "../field/field";
 import { DatePicker } from "./date-picker";
 
+function calendarDay(iso: string, locale?: string) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "full",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
+
 describe("DatePicker", () => {
   it("integrates with Field and emits typed ISO dates", async () => {
     const user = userEvent.setup();
@@ -94,7 +101,7 @@ describe("DatePicker", () => {
       }) as HTMLInputElement;
       await user.click(screen.getByRole("button", { name: "Choose date" }));
       const disabledDay = (await screen.findByRole("button", {
-        name: "2026-05-16",
+        name: calendarDay("2026-05-16"),
       })) as HTMLButtonElement;
       expect(disabledDay.disabled).toBe(true);
       await user.keyboard("{Escape}");
