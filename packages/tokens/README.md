@@ -29,6 +29,15 @@ All rules use ordered cascade sub-layers: `@layer ds.tokens.base, ds.tokens.dens
 
 With individual sheets, include `schemes/dark.css` to resolve light and dark colors for a scope. Browsers that support `light-dark()` resolve scheme-dependent tokens at the element that paints them. Read the computed CSS color on that element when you need the resolved value. An explicit `data-color-scheme` sets the native scheme for that scope and takes precedence over ordinary `color-scheme` declarations on the same element. The bundle includes legacy theme rules for browsers without `light-dark()`.
 
+## Data Visualization
+
+`--ds-color-data-series-1` through `--ds-color-data-series-8` are categorical colors for chart series, with separate light and dark values. `--ds-color-data-series-other` is a neutral for series folded into "Other".
+
+- Assign slots in order by entity, not by rank, and keep an entity's slot when filters change the series count.
+- Adjacent slots stay distinguishable under protanopia and deuteranopia (OKLab ΔE ≥ 10). For scatter plots and small multiples, where any two series can sit side by side, use at most the first three slots.
+- Every slot reaches 3:1 against the default and subtle backgrounds in both schemes. Pair series with a legend or direct labels so identity never depends on color alone.
+- Use status tokens, not series colors, when a series means good or bad.
+
 ## Custom Brands
 
 Author custom brand themes inside `@layer ds.tokens.brand` using `[data-brand="<name>"]`:

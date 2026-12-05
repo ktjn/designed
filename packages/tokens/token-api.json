@@ -88,6 +88,40 @@
       "900": "#590a0f",
       "950": "#431615"
     },
+    "series": {
+      "blue": {
+        "light": "#0c72cb",
+        "dark": "#358fe9"
+      },
+      "orange": {
+        "light": "#d35f03",
+        "dark": "#de6e29"
+      },
+      "teal": {
+        "light": "#099485",
+        "dark": "#0eb09e"
+      },
+      "yellow": {
+        "light": "#ac7d08",
+        "dark": "#c79101"
+      },
+      "magenta": {
+        "light": "#cd4290",
+        "dark": "#d14e95"
+      },
+      "green": {
+        "light": "#1b7e2a",
+        "dark": "#31983d"
+      },
+      "violet": {
+        "light": "#703dc6",
+        "dark": "#9575e2"
+      },
+      "red": {
+        "light": "#d02b31",
+        "dark": "#e24947"
+      }
+    },
     "background": {
       "default": "#ffffff",
       "subtle": "#f1f4f8",
@@ -143,6 +177,19 @@
     },
     "backdrop": {
       "scrim": "#0000007a"
+    },
+    "data": {
+      "series": {
+        "1": "#0c72cb",
+        "2": "#d35f03",
+        "3": "#099485",
+        "4": "#ac7d08",
+        "5": "#cd4290",
+        "6": "#1b7e2a",
+        "7": "#703dc6",
+        "8": "#d02b31",
+        "other": "#747c89"
+      }
     }
   },
   "elevation": {
