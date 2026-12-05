@@ -105,8 +105,17 @@ A side-by-side Chromium fixture using the same settings panel showed brighter li
 2. Compare the same board in all eight brand, scheme, and contrast combinations. Use text and an inline link, filled and secondary buttons, a field with validation, tabs or selection controls, a status alert, and an open overlay. Inspect resting, hover, active, selected, and keyboard-focused states. Give selection a visible checkmark, underline, or comparable shape that remains distinct when hover changes the fill.
 3. Check computed foreground and background pairs across supported surfaces and states, including adjacent colors for necessary borders, selected indicators, and focus. Confirm that the two brands are distinguishable on the same screen, surfaces are legible in dark mode, and controls remain recognizable in grayscale. Review the rendered board alongside contrast measurements before changing the token defaults.
 
+## Adopted palette
+
+The token defaults now follow this direction, tuned for dense observability interfaces where dark mode is a primary surface and status color carries meaning.
+
+- Neutrals are a cool slate ramp. The dark canvas is `#10141B`, with lifted panels (`#181D24`) and hover surfaces (`#21272F`) instead of pure black.
+- Default uses indigo (hue ≈ 274° in OKLCH) and Editorial uses plum (≈ 322°), both away from the status hues: red ≈ 24°, amber ≈ 72°, green ≈ 152°, and sky ≈ 237° for info. Accent color never reads as a status.
+- Action colors do not change with contrast. Non-default brands keep their brandable tokens across nested contrast scopes, so the fills are chosen to pass the `more` targets everywhere: light fills reach at least 9:1 against white labels and 7.3:1 as text on muted surfaces, while dark fills are light with a dark label and reach 7.2:1 as text on dark muted surfaces.
+- `border.focus` is one mid-tone per brand (`#5E6DEC`, `#AE57BB`) that reaches 3.4:1 on both light and dark surfaces, because the scheme layer must not set focus. `more` strengthens Default focus per scheme.
+- Ramps are authored in OKLCH and exported as gamut-mapped sRGB hex.
+
 ## Storybook preview
 
-- **Tokens / Color Theme Comparison** pairs the current and candidate palettes on the same controls in all eight brand, scheme, and contrast combinations. Candidate colors are scoped to the preview and its dialog. [Comparison story](../apps/storybook/stories/color-theme-comparison.stories.tsx)
-- Chromium verified the candidate's tested text, borders, selection, and dialog states. Sampled link and button text stayed at or above 6.80:1 in standard contrast and 7.02:1 in more contrast at rest, on hover, and while pressed. Forced-colors keyboard focus and selection stayed visible.
+- **Tokens / Color Themes** renders the same settings panel, status alerts, and dialog in all eight brand, scheme, and contrast combinations. Its `ContrastChecks` story verifies text, link, error, button-label, status, boundary, indicator, and focus contrast from browser-computed colors. [Color themes story](../apps/storybook/stories/color-themes.stories.tsx)
 - Browser scope tests check nested and portaled colors, custom brands, and explicit scheme selection alongside an application's native color-scheme declaration. [Scope stories](../apps/storybook/stories/theme.stories.tsx)

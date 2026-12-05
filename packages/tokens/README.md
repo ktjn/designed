@@ -39,11 +39,14 @@ Author custom brand themes inside `@layer ds.tokens.brand` using `[data-brand="<
     --ds-color-action-primary-default: #0f766e;
     --ds-color-action-primary-hover: #115e59;
     --ds-color-action-primary-active: #134e4a;
+    --ds-color-action-primary-foreground: #ffffff;
     --ds-color-border-focus: #14b8a6;
     --ds-radius-control: 0.5rem;
   }
 }
 ```
+
+Set `--ds-color-action-primary-foreground` alongside the fill colors. The default dark scheme pairs a light primary fill with a dark label, so a brand that only overrides the fill inherits a label color chosen for a different background. Use `light-dark(<light>, <dark>)` values when a brand needs different colors per scheme.
 
 Nested `[data-brand="default"]` scopes in `brands/default.css` reset brandable tokens (action colors, focus border, selected background, font families, radii, shadows, and motion) without clobbering active density or color-scheme dimensions.
 

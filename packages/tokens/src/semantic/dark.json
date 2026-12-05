@@ -3,7 +3,7 @@
     "background": {
       "default": {
         "$type": "color",
-        "$value": "{color.neutral.1000}"
+        "$value": "{color.neutral.950}"
       },
       "subtle": {
         "$type": "color",
@@ -11,17 +11,17 @@
       },
       "muted": {
         "$type": "color",
-        "$value": "{color.neutral.800}"
+        "$value": "{color.neutral.850}"
       },
       "selected": {
         "$type": "color",
-        "$value": "{color.neutral.800}"
+        "$value": "{color.indigo.950}"
       }
     },
     "foreground": {
       "default": {
         "$type": "color",
-        "$value": "{color.neutral.0}"
+        "$value": "{color.neutral.50}"
       },
       "muted": {
         "$type": "color",
@@ -35,11 +35,11 @@
     "border": {
       "default": {
         "$type": "color",
-        "$value": "{color.neutral.700}"
+        "$value": "{color.neutral.800}"
       },
       "control": {
         "$type": "color",
-        "$value": "{color.neutral.400}"
+        "$value": "{color.neutral.500}"
       },
       "strong": {
         "$type": "color",
@@ -50,15 +50,15 @@
       "info": {
         "background": {
           "$type": "color",
-          "$value": "{color.blue.950}"
+          "$value": "{color.sky.950}"
         },
         "foreground": {
           "$type": "color",
-          "$value": "{color.blue.200}"
+          "$value": "{color.sky.200}"
         },
         "border": {
           "$type": "color",
-          "$value": "{color.blue.700}"
+          "$value": "{color.sky.700}"
         }
       },
       "success": {
@@ -101,6 +101,44 @@
         "border": {
           "$type": "color",
           "$value": "{color.red.700}"
+        }
+      }
+    },
+    "action": {
+      "primary": {
+        "default": {
+          "$type": "color",
+          "$value": "{color.indigo.300}"
+        },
+        "hover": {
+          "$type": "color",
+          "$value": "{color.indigo.200}"
+        },
+        "active": {
+          "$type": "color",
+          "$value": "{color.indigo.400}"
+        },
+        "foreground": {
+          "$type": "color",
+          "$value": "{color.neutral.950}"
+        }
+      },
+      "danger": {
+        "default": {
+          "$type": "color",
+          "$value": "{color.red.300}"
+        },
+        "hover": {
+          "$type": "color",
+          "$value": "{color.red.200}"
+        },
+        "active": {
+          "$type": "color",
+          "$value": "{color.red.400}"
+        },
+        "foreground": {
+          "$type": "color",
+          "$value": "{color.neutral.950}"
         }
       }
     }

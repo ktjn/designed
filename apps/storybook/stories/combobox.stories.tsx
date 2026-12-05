@@ -70,7 +70,7 @@ export const Invalid: Story = {
   play: async ({ canvasElement }) => {
     const input = within(canvasElement).getByRole("combobox", { name: "Plan" });
     await expect(getComputedStyle(input).borderTopColor).toBe(
-      "rgb(220, 38, 38)",
+      "rgb(148, 0, 24)",
     );
   },
 };

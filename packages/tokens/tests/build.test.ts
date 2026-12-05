@@ -170,17 +170,34 @@ describe("token build", () => {
     );
   });
 
+  it("keeps scheme-specific action colors when a nested scope resets to the default brand", async () => {
+    const defaultBrand = await readFile(
+      path.join(distDir, "css/brands/default.css"),
+      "utf8",
+    );
+    const composed = defaultBrand.slice(
+      defaultBrand.indexOf("@supports (color: light-dark(white, black))"),
+    );
+    const vars = parseCssVariables(composed, '[data-brand="default"]');
+    expect(vars["--ds-color-action-primary-default"]).toMatch(
+      /^light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)$/,
+    );
+    expect(vars["--ds-color-action-danger-foreground"]).toMatch(
+      /^light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)$/,
+    );
+  });
+
   it("does not emit primitive tokens as public CSS custom properties", async () => {
     const base = await readFile(path.join(distDir, "css/base.css"), "utf8");
     expect(base).not.toMatch(/--ds-color-neutral-/);
-    expect(base).not.toMatch(/--ds-color-blue-/);
+    expect(base).not.toMatch(/--ds-color-indigo-/);
     expect(base).toContain("--ds-color-action-primary-default");
   });
 
   it("resolves aliases to concrete values rather than leaving references unresolved", async () => {
     const base = await readFile(path.join(distDir, "css/base.css"), "utf8");
     expect(base).not.toContain("{color.");
-    expect(base).toContain("--ds-color-action-primary-default: #2563eb;");
+    expect(base).toContain("--ds-color-action-primary-default: #3433b7;");
   });
 
   it("theme overrides only redefine the tokens that change for that dimension", async () => {
@@ -299,6 +316,23 @@ describe("theme composition and WCAG AA contrast", () => {
         ),
         `${themeName} muted foreground vs default background`,
       ).toBeGreaterThanOrEqual(4.5);
+
+      for (const action of ["primary", "danger"] as const) {
+        const fill = vars[`--ds-color-action-${action}-default`] ?? "";
+        expect(
+          contrastRatio(
+            vars[`--ds-color-action-${action}-foreground`] ?? "",
+            fill,
+          ),
+          `${themeName} ${action} button label`,
+        ).toBeGreaterThanOrEqual(4.5);
+        for (const surface of ["default", "subtle", "muted"] as const) {
+          expect(
+            contrastRatio(fill, vars[`--ds-color-background-${surface}`] ?? ""),
+            `${themeName} ${action} text on ${surface} background`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
 
       for (const status of ["info", "success", "warning", "danger"] as const) {
         const fg = vars[`--ds-color-status-${status}-foreground`];

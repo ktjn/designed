@@ -3,15 +3,15 @@
     "border": {
       "default": {
         "$type": "color",
-        "$value": "{color.neutral.900}"
+        "$value": "{color.neutral.800}"
       },
       "focus": {
         "$type": "color",
-        "$value": "{color.blue.700}"
+        "$value": "{color.indigo.800}"
       },
       "control": {
         "$type": "color",
-        "$value": "{color.neutral.900}"
+        "$value": "{color.neutral.800}"
       },
       "strong": {
         "$type": "color",
@@ -21,14 +21,14 @@
     "foreground": {
       "muted": {
         "$type": "color",
-        "$value": "{color.neutral.900}"
+        "$value": "{color.neutral.800}"
       }
     },
     "status": {
       "info": {
         "border": {
           "$type": "color",
-          "$value": "{color.blue.800}"
+          "$value": "{color.sky.800}"
         }
       },
       "success": {

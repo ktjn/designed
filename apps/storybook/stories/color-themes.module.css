@@ -1,0 +1,98 @@
+.board {
+  box-sizing: border-box;
+  min-block-size: 100vh;
+  padding: clamp(0.875rem, 3vw, 2.5rem);
+  background: var(--ds-color-background-subtle);
+  color: var(--ds-color-foreground-default);
+  font-family: var(--ds-font-family-base);
+}
+
+:global(body):has(.board) {
+  margin: 0;
+}
+
+.header,
+.grid {
+  max-inline-size: 90rem;
+  margin-inline: auto;
+}
+
+.header {
+  padding-block-end: 1.5rem;
+}
+
+.header h1,
+.header p,
+.panel h2,
+.settings h3 {
+  margin: 0;
+}
+
+.header h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.header p {
+  margin-block-start: 0.25rem;
+  color: var(--ds-color-foreground-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1rem;
+}
+
+.panel {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: clamp(0.875rem, 2vw, 1.5rem);
+  border: 1px solid var(--ds-color-border-default);
+  border-radius: var(--ds-radius-surface);
+  background: var(--ds-color-background-default);
+  color: var(--ds-color-foreground-default);
+  font-family: var(--ds-font-family-base);
+}
+
+.panel h2 {
+  margin-block-end: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.settings {
+  display: grid;
+  gap: 1rem;
+  border-radius: var(--ds-radius-surface);
+  background: var(--ds-color-background-subtle);
+  padding: clamp(0.875rem, 2vw, 1.375rem);
+}
+
+.settings h3 {
+  font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+  font-weight: var(--ds-font-weight-bold);
+}
+
+.intro {
+  margin: 0;
+  color: var(--ds-color-foreground-muted);
+  font-size: var(--ds-font-size-100);
+}
+
+.delivery {
+  padding-inline: var(--ds-space-control-inline);
+  border-radius: var(--ds-radius-control);
+  background: var(--ds-color-background-default);
+}
+
+.statuses {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

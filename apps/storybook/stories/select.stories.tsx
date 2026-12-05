@@ -100,7 +100,7 @@ export const Invalid: Story = {
       name: "Plan",
     });
     await expect(getComputedStyle(trigger).borderTopColor).toBe(
-      "rgb(220, 38, 38)",
+      "rgb(148, 0, 24)",
     );
   },
 };

@@ -271,9 +271,13 @@ async function buildComposedThemes() {
           ]
         : [token],
     );
-  const brandDefault = light
-    .filter((token) => isBaseCssToken(token) && isBrandableToken(token))
-    .map((token) => {
+  const brandableNames = new Set(
+    light
+      .filter((token) => isBaseCssToken(token) && isBrandableToken(token))
+      .map((token) => token.name),
+  );
+  const brandDefault = pairSchemeColors(light, dark, brandableNames).map(
+    (token) => {
       const inherited =
         token.name === SELECTED_ROLE
           ? SCHEME_SELECTED
@@ -283,7 +287,8 @@ async function buildComposedThemes() {
       return inherited
         ? { ...token, $value: `var(--${inherited}, ${token.$value})` }
         : token;
-    });
+    },
+  );
 
   return {
     scheme: [
