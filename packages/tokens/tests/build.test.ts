@@ -334,6 +334,18 @@ describe("theme composition and WCAG AA contrast", () => {
         }
       }
 
+      for (const series of ["1", "2", "3", "4", "5", "6", "7", "8", "other"]) {
+        for (const surface of ["default", "subtle"] as const) {
+          expect(
+            contrastRatio(
+              vars[`--ds-color-data-series-${series}`] ?? "",
+              vars[`--ds-color-background-${surface}`] ?? "",
+            ),
+            `${themeName} data series ${series} on ${surface} background`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+
       for (const status of ["info", "success", "warning", "danger"] as const) {
         const fg = vars[`--ds-color-status-${status}-foreground`];
         const bg = vars[`--ds-color-status-${status}-background`];

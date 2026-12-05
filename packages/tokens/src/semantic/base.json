@@ -151,6 +151,46 @@
         "$type": "color",
         "$value": "rgba(0, 0, 0, 0.48)"
       }
+    },
+    "data": {
+      "series": {
+        "1": {
+          "$type": "color",
+          "$value": "{color.series.blue.light}"
+        },
+        "2": {
+          "$type": "color",
+          "$value": "{color.series.orange.light}"
+        },
+        "3": {
+          "$type": "color",
+          "$value": "{color.series.teal.light}"
+        },
+        "4": {
+          "$type": "color",
+          "$value": "{color.series.yellow.light}"
+        },
+        "5": {
+          "$type": "color",
+          "$value": "{color.series.magenta.light}"
+        },
+        "6": {
+          "$type": "color",
+          "$value": "{color.series.green.light}"
+        },
+        "7": {
+          "$type": "color",
+          "$value": "{color.series.violet.light}"
+        },
+        "8": {
+          "$type": "color",
+          "$value": "{color.series.red.light}"
+        },
+        "other": {
+          "$type": "color",
+          "$value": "{color.neutral.500}"
+        }
+      }
     }
   },
   "space": {

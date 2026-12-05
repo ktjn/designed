@@ -285,6 +285,88 @@
         "$type": "color",
         "$value": "#431615"
       }
+    },
+    "series": {
+      "blue": {
+        "light": {
+          "$type": "color",
+          "$value": "#0c72cb"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "#358fe9"
+        }
+      },
+      "orange": {
+        "light": {
+          "$type": "color",
+          "$value": "#d35f03"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "#de6e29"
+        }
+      },
+      "teal": {
+        "light": {
+          "$type": "color",
+          "$value": "#099485"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "#0eb09e"
+        }
+      },
+      "yellow": {
+        "light": {
+          "$type": "color",
+          "$value": "#ac7d08"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "#c79101"
+        }
+      },
+      "magenta": {
+        "light": {
+          "$type": "color",
+          "$value": "#cd4290"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "#d14e95"
+        }
+      },
+      "green": {
+        "light": {
+          "$type": "color",
+          "$value": "#1b7e2a"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "#31983d"
+        }
+      },
+      "violet": {
+        "light": {
+          "$type": "color",
+          "$value": "#703dc6"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "#9575e2"
+        }
+      },
+      "red": {
+        "light": {
+          "$type": "color",
+          "$value": "#d02b31"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "#e24947"
+        }
+      }
     }
   }
 }

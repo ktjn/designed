@@ -141,6 +141,46 @@
           "$value": "{color.neutral.950}"
         }
       }
+    },
+    "data": {
+      "series": {
+        "1": {
+          "$type": "color",
+          "$value": "{color.series.blue.dark}"
+        },
+        "2": {
+          "$type": "color",
+          "$value": "{color.series.orange.dark}"
+        },
+        "3": {
+          "$type": "color",
+          "$value": "{color.series.teal.dark}"
+        },
+        "4": {
+          "$type": "color",
+          "$value": "{color.series.yellow.dark}"
+        },
+        "5": {
+          "$type": "color",
+          "$value": "{color.series.magenta.dark}"
+        },
+        "6": {
+          "$type": "color",
+          "$value": "{color.series.green.dark}"
+        },
+        "7": {
+          "$type": "color",
+          "$value": "{color.series.violet.dark}"
+        },
+        "8": {
+          "$type": "color",
+          "$value": "{color.series.red.dark}"
+        },
+        "other": {
+          "$type": "color",
+          "$value": "{color.neutral.400}"
+        }
+      }
     }
   }
 }
