@@ -1,5 +1,14 @@
 # @ktjn/design-react
 
+## 0.8.2
+
+### Patch Changes
+
+- ed2a59c: Name `Calendar` and `DatePicker` day buttons with the localized full date (for example "Tuesday, September 1, 2026") instead of the ISO date, so the visible day number is part of the accessible name (WCAG 2.5.3). The ISO date is available as `data-date` on each day button.
+- Updated dependencies [4c54a03]
+- Updated dependencies [e5f2160]
+  - @ktjn/designed-tokens@0.7.0
+
 ## 0.8.1
 
 ### Patch Changes
