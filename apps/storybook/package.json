@@ -18,18 +18,18 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "11.0.0",
-    "@storybook/addon-vitest": "11.0.0",
-    "@storybook/react-vite": "11.0.0",
+    "@storybook/addon-a11y": "11.0.3",
+    "@storybook/addon-vitest": "11.0.3",
+    "@storybook/react-vite": "11.0.3",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
-    "chromatic": "18.15.5",
+    "chromatic": "18.18.0",
     "playwright": "1.65.2",
-    "storybook": "11.0.0",
+    "storybook": "11.0.3",
     "typescript": "7.0.2",
-    "vite": "8.4.1"
+    "vite": "8.4.2"
   }
 }
