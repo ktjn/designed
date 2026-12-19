@@ -49,10 +49,10 @@
     "check:package": "publint"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "publint": "0.3.25",
     "style-dictionary": "5.8.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }
