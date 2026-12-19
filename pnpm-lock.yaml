@@ -243,8 +243,8 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       chromatic:
-        specifier: 18.18.0
-        version: 18.18.0
+        specifier: 19.0.0
+        version: 19.0.0
       playwright:
         specifier: 1.65.2
         version: 1.65.2
@@ -2107,8 +2107,8 @@ packages:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
 
-  chromatic@18.18.0:
-    resolution: {integrity: sha512-JeeOxJLOuEtK0yW+JZe+srbD3/pBfzXt+/XfrliYicpse2GK08tej8RckhIklGrRDFyS9sDv6wOpyBjS6elG/A==}
+  chromatic@19.0.0:
+    resolution: {integrity: sha512-KO5I3oi5ShAgyvUQWcUlIDoIisH+ZIQnLxYk/xCcxtPr5k04el2sm5KCfmJdpiLS/2M8QUSgYYfBizYvu+kL5w==}
     engines: {node: '>=22.0.0'}
     hasBin: true
     peerDependencies:
@@ -4824,7 +4824,7 @@ snapshots:
     dependencies:
       readdirp: 5.1.1
 
-  chromatic@18.18.0:
+  chromatic@19.0.0:
     dependencies:
       semver: 7.8.5
 
