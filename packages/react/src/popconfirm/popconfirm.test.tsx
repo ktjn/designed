@@ -94,4 +94,19 @@ describe("Popconfirm", () => {
 
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it("forwards nativeButton={false} for non-button trigger elements", () => {
+    render(
+      <Popconfirm title="Delete item?" nativeButton={false}>
+        {/* biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target */}
+        <span role="button" tabIndex={0}>
+          Delete span
+        </span>
+      </Popconfirm>,
+    );
+
+    expect(screen.getByRole("button", { name: "Delete span" }).tagName).toBe(
+      "SPAN",
+    );
+  });
 });

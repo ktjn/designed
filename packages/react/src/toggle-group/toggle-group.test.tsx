@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { Field } from "../field/field";
+import { Fieldset } from "../fieldset/fieldset";
 import { Toggle } from "../toggle/toggle";
 import { ToggleGroup } from "./toggle-group";
 
@@ -59,5 +61,40 @@ describe("ToggleGroup", () => {
       </ToggleGroup>,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("integrates with Field and Fieldset contexts", () => {
+    const { rerender } = render(
+      <Field invalid>
+        <Field.Label>Formatting</Field.Label>
+        <ToggleGroup defaultValue={["bold"]} aria-describedby="extra-help">
+          <Toggle value="bold">Bold</Toggle>
+          <Toggle value="italic">Italic</Toggle>
+        </ToggleGroup>
+        <Field.Description>Select text styles.</Field.Description>
+        <Field.Error>Choose at least one.</Field.Error>
+        <span id="extra-help">Extra help</span>
+      </Field>,
+    );
+
+    const group = screen.getByRole("group", { name: "Formatting" });
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    const describedBy = group.getAttribute("aria-describedby") ?? "";
+    expect(describedBy).toContain("extra-help");
+    expect(describedBy).toContain(screen.getByText("Select text styles.").id);
+    expect(describedBy).toContain(screen.getByText("Choose at least one.").id);
+
+    rerender(
+      <Fieldset disabled>
+        <ToggleGroup aria-label="Formatting" defaultValue={["bold"]}>
+          <Toggle value="bold">Bold</Toggle>
+          <Toggle value="italic">Italic</Toggle>
+        </ToggleGroup>
+      </Fieldset>,
+    );
+    expect(
+      (screen.getByRole("button", { name: "Bold" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 });

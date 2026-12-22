@@ -1,5 +1,6 @@
 import { InfoIcon } from "@ktjn/designed-icons";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import {
   Popover,
@@ -7,6 +8,7 @@ import {
   type PopoverSide,
 } from "../popover/popover.js";
 import type { ChangeEventDetails } from "../shared/change-event-details.js";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
 import styles from "./contextual-help.module.css";
 
 export type ContextualHelpVariant = "info" | "help";
@@ -27,10 +29,6 @@ export interface ContextualHelpProps
   align?: PopoverAlign;
   alignOffset?: number;
   collisionPadding?: number | Partial<Record<PopoverSide, number>>;
-}
-
-function hasRenderableContent(node: ReactNode): boolean {
-  return node != null && typeof node !== "boolean" && node !== "";
 }
 
 function HelpCircleIcon() {
@@ -72,7 +70,9 @@ export function ContextualHelp({
   ...rest
 }: ContextualHelpProps) {
   const Icon = useIconOverride("info", InfoIcon);
-  const resolvedLabel = label ?? (variant === "help" ? "Help" : "Information");
+  const helpLabel = useI18nMessage("help", label, "Help");
+  const infoLabel = useI18nMessage("information", label, "Information");
+  const resolvedLabel = variant === "help" ? helpLabel : infoLabel;
   const hasBody = hasRenderableContent(children);
   const hasFooter = hasRenderableContent(footer);
   const contentClasses = [styles.content, className].filter(Boolean).join(" ");
@@ -110,9 +110,14 @@ export function ContextualHelp({
           {heading}
         </Popover.Title>
         {hasBody ? (
-          <div data-slot="contextual-help-body" className={styles.body}>
+          <Popover.Description
+            data-slot="contextual-help-body"
+            render={
+              <div data-slot="contextual-help-body" className={styles.body} />
+            }
+          >
             {children}
-          </div>
+          </Popover.Description>
         ) : null}
         {hasFooter ? (
           <div data-slot="contextual-help-footer" className={styles.footer}>

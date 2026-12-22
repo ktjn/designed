@@ -9,8 +9,8 @@
   transition: border-color 120ms ease;
 }
 
-.root:hover:not(:has(input:disabled)) {
-  border-color: var(--ds-color-border-strong);
+.invalid {
+  border-color: var(--ds-color-action-danger-default);
 }
 
 .root:focus-within {
@@ -19,7 +19,11 @@
   border-color: var(--ds-color-border-focus);
 }
 
-.invalid {
+.root:hover:not(:has(input:disabled)) {
+  border-color: var(--ds-color-border-strong);
+}
+
+.root:has(> .input[aria-invalid]:not([aria-invalid="false"])) {
   border-color: var(--ds-color-action-danger-default);
 }
 
@@ -72,10 +76,6 @@
   cursor: pointer;
 }
 
-.trigger:hover:not(:disabled) {
-  background: var(--ds-color-background-muted);
-}
-
 .trigger:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -84,6 +84,10 @@
 .trigger:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: -2px;
+}
+
+.trigger:hover:not(:disabled) {
+  background: var(--ds-color-background-muted);
 }
 
 .trigger svg {

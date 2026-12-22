@@ -33,12 +33,24 @@ describe("LiveRegion", () => {
         Connection lost
       </LiveRegion>,
     );
-    const region = screen.getByRole("status");
+    const region = screen.getByRole("alert");
 
     expect(region.getAttribute("aria-live")).toBe("assertive");
     expect(region.getAttribute("aria-atomic")).toBe("false");
     expect(region.getAttribute("data-slot")).toBe("live-region");
     expect(region.id).toBe("save-status");
     expect(ref.current).toBe(region);
+  });
+
+  it("allows callers to override the default role", () => {
+    render(
+      <LiveRegion politeness="assertive" role="log">
+        Custom log entry
+      </LiveRegion>,
+    );
+
+    const region = screen.getByRole("log");
+    expect(region.getAttribute("aria-live")).toBe("assertive");
+    expect(region.textContent).toBe("Custom log entry");
   });
 });

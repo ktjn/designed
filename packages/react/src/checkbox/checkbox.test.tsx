@@ -2,6 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { IconProvider } from "../designed-provider/icon-provider";
+import { Field } from "../field/field";
+import { Fieldset } from "../fieldset/fieldset";
 import { Checkbox } from "./checkbox";
 
 describe("Checkbox", () => {
@@ -81,5 +84,49 @@ describe("Checkbox", () => {
   it("applies the large size class", () => {
     render(<Checkbox aria-label="Accept terms" size="large" />);
     expect(screen.getByRole("checkbox").className).toContain("large");
+  });
+
+  it("supports IconProvider overrides for check and minus icons", () => {
+    render(
+      <IconProvider
+        overrides={{
+          check: (props) => <svg data-testid="custom-check" {...props} />,
+          minus: (props) => <svg data-testid="custom-minus" {...props} />,
+        }}
+      >
+        <Checkbox aria-label="Accept terms" defaultChecked />
+      </IconProvider>,
+    );
+    expect(screen.getByTestId("custom-check")).toBeTruthy();
+    expect(screen.getByTestId("custom-minus")).toBeTruthy();
+  });
+
+  it("inherits disabled from Fieldset directly", () => {
+    render(
+      <Fieldset disabled>
+        <Checkbox aria-label="Standalone" />
+      </Fieldset>,
+    );
+    expect(screen.getByRole("checkbox").getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+  });
+
+  it("merges aria-describedby and supports invalid prop", () => {
+    render(
+      <Field>
+        <Field.Description>Helper text</Field.Description>
+        <Checkbox
+          aria-label="Accept terms"
+          aria-describedby="extra-hint"
+          invalid
+        />
+      </Field>,
+    );
+    const checkbox = screen.getByRole("checkbox");
+    const description = screen.getByText("Helper text");
+    expect(checkbox.getAttribute("aria-invalid")).toBe("true");
+    expect(checkbox.getAttribute("aria-describedby")).toContain("extra-hint");
+    expect(checkbox.getAttribute("aria-describedby")).toContain(description.id);
   });
 });

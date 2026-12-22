@@ -84,8 +84,8 @@ function TooltipRoot({
         open={open}
         defaultOpen={defaultOpen}
         onOpenChange={(next, eventDetails) => {
-          activity.onOpenChange(next);
           onOpenChange?.(next, eventDetails);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
       >

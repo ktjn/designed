@@ -1,5 +1,5 @@
 import type { IconProps } from "@ktjn/designed-icons";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
@@ -422,5 +422,191 @@ describe("Calendar", () => {
     );
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Forward" })).toBeTruthy();
+  });
+
+  it("clears the displayed range when controlled rangeValue is null", () => {
+    const { rerender } = render(
+      <Calendar
+        mode="range"
+        defaultMonth="2026-05"
+        defaultRangeValue={{ start: "2026-05-10", end: "2026-05-15" }}
+        rangeValue={{ start: "2026-05-10", end: "2026-05-15" }}
+      />,
+    );
+    expect(
+      screen
+        .getByRole("button", { name: calendarDay("2026-05-10") })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+
+    rerender(
+      <Calendar
+        mode="range"
+        defaultMonth="2026-05"
+        defaultRangeValue={{ start: "2026-05-10", end: "2026-05-15" }}
+        rangeValue={null}
+      />,
+    );
+    expect(
+      screen
+        .getByRole("button", { name: calendarDay("2026-05-10") })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(
+      screen
+        .getByRole("button", { name: calendarDay("2026-05-12") })
+        .hasAttribute("data-in-range"),
+    ).toBe(false);
+  });
+
+  it("inherits locale from I18nProvider when locale prop is omitted", () => {
+    render(
+      <I18nProvider messages={{ locale: "fr-FR" }}>
+        <Calendar defaultValue="2026-06-17" />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("table", { name: /juin 2026/i })).toBeTruthy();
+  });
+
+  it("clears range hover preview when pointer leaves the calendar grid", async () => {
+    const user = userEvent.setup();
+    render(<Calendar mode="range" defaultMonth="2026-05" />);
+
+    await user.click(
+      screen.getByRole("button", { name: calendarDay("2026-05-10") }),
+    );
+    await user.hover(
+      screen.getByRole("button", { name: calendarDay("2026-05-15") }),
+    );
+    expect(
+      screen
+        .getByRole("button", { name: calendarDay("2026-05-12") })
+        .hasAttribute("data-in-range"),
+    ).toBe(true);
+
+    fireEvent.mouseLeave(screen.getByRole("table"));
+    expect(
+      screen
+        .getByRole("button", { name: calendarDay("2026-05-12") })
+        .hasAttribute("data-in-range"),
+    ).toBe(false);
+  });
+
+  it("syncs displayed month and focus when controlled rangeValue start changes", () => {
+    const { rerender } = render(
+      <Calendar mode="range" rangeValue={{ start: "2026-01-10" }} />,
+    );
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-01-10") }),
+    ).toBeTruthy();
+
+    rerender(
+      <Calendar
+        mode="range"
+        rangeValue={{ start: "2026-11-12", end: "2026-11-18" }}
+      />,
+    );
+    const nov12 = screen.getByRole("button", {
+      name: calendarDay("2026-11-12"),
+    });
+    expect(nov12.getAttribute("tabindex")).toBe("0");
+    expect(nov12.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps rounded corners on single-day ranges by omitting corner-flattening attributes", () => {
+    render(
+      <Calendar
+        mode="range"
+        defaultMonth="2026-05"
+        rangeValue={{ start: "2026-05-10", end: "2026-05-10" }}
+      />,
+    );
+    const day = screen.getByRole("button", { name: calendarDay("2026-05-10") });
+    expect(day.getAttribute("aria-pressed")).toBe("true");
+    expect(day.hasAttribute("data-selected")).toBe(true);
+    expect(day.hasAttribute("data-range-start")).toBe(false);
+    expect(day.hasAttribute("data-range-end")).toBe(false);
+  });
+
+  it("clamps month navigation at 0100-01 and 9999-12 and disables boundary nav buttons", () => {
+    const { rerender } = render(<Calendar defaultMonth="0100-01" />);
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Previous month",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Next month" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+
+    rerender(<Calendar month="9999-12" />);
+    expect(
+      (screen.getByRole("button", { name: "Next month" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Previous month",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+
+  it("does not mutate focusedIso on shiftMonth when month is controlled and preserves pending focus across async month update", async () => {
+    const user = userEvent.setup();
+    const onMonthChange = vi.fn();
+    const { rerender } = render(
+      <Calendar
+        defaultValue="2026-05-15"
+        month="2026-05"
+        onMonthChange={onMonthChange}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+    expect(onMonthChange).toHaveBeenCalledWith("2026-06");
+    expect(
+      screen
+        .getByRole("button", { name: calendarDay("2026-05-15") })
+        .getAttribute("tabindex"),
+    ).toBe("0");
+
+    const may15 = screen.getByRole("button", {
+      name: calendarDay("2026-05-15"),
+    });
+    may15.focus();
+    await user.keyboard("{PageDown}");
+    expect(onMonthChange).toHaveBeenLastCalledWith("2026-06");
+
+    rerender(
+      <Calendar
+        defaultValue="2026-05-15"
+        month="2026-06"
+        onMonthChange={onMonthChange}
+      />,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: calendarDay("2026-06-15") }),
+    );
+  });
+
+  it("inverts ArrowLeft and ArrowRight stepping in RTL direction", async () => {
+    const user = userEvent.setup();
+    render(<Calendar dir="rtl" defaultValue="2026-05-15" />);
+    const may15 = screen.getByRole("button", {
+      name: calendarDay("2026-05-15"),
+    });
+    may15.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: calendarDay("2026-05-16") }),
+    );
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: calendarDay("2026-05-15") }),
+    );
   });
 });

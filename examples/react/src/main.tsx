@@ -41,6 +41,7 @@ import { createRoot } from "react-dom/client";
 
 function WorkspaceDemo() {
   const [submitted, setSubmitted] = useState<string | null>(null);
+  const [formKey, setFormKey] = useState(0);
   const [brand, setBrand] = useState("default");
   const [colorScheme, setColorScheme] = useState("light");
   const [density, setDensity] = useState("default");
@@ -201,7 +202,12 @@ function WorkspaceDemo() {
         </Tabs.List>
         <Tabs.Panel value="profile">
           <form
+            key={formKey}
             style={{ display: "grid", gap: "1rem" }}
+            onReset={() => {
+              setSubmitted(null);
+              setFormKey((prev) => prev + 1);
+            }}
             onSubmit={(event) => {
               event.preventDefault();
               const data = new URLSearchParams(
@@ -236,6 +242,7 @@ function WorkspaceDemo() {
                 <DatePicker name="renewalDate" defaultValue="2026-06-15" />
               </Field>
               <Select
+                name="plan"
                 items={[
                   { value: "basic", label: "Basic" },
                   { value: "pro", label: "Pro" },
@@ -250,7 +257,11 @@ function WorkspaceDemo() {
                   <Select.Item value="pro">Pro</Select.Item>
                 </Select.Content>
               </Select>
-              <Slider aria-label="Alert threshold" defaultValue={80} />
+              <Slider
+                name="alertThreshold"
+                aria-label="Alert threshold"
+                defaultValue={80}
+              />
             </Fieldset>
             <Textarea
               aria-label="Message"
@@ -283,7 +294,7 @@ function WorkspaceDemo() {
               <Button type="submit" variant="primary" size="medium">
                 Save
               </Button>
-              <Button variant="secondary" size="small">
+              <Button type="reset" variant="secondary" size="small">
                 Reset
               </Button>
               <Button variant="primary" loading>

@@ -82,7 +82,7 @@ describe("Tabs", () => {
   });
 
   it("exposes the vertical orientation on the tablist", () => {
-    render(
+    const { container } = render(
       <Tabs defaultValue="account" orientation="vertical">
         <Tabs.List>
           <Tabs.Tab value="account">Account</Tabs.Tab>
@@ -94,6 +94,9 @@ describe("Tabs", () => {
     expect(screen.getByRole("tablist").getAttribute("aria-orientation")).toBe(
       "vertical",
     );
+    const root = container.querySelector('[data-slot="tabs"]');
+    expect(root?.className).toBeTruthy();
+    expect(root?.getAttribute("data-orientation")).toBe("vertical");
   });
 
   it("keeps an inactive panel's DOM mounted when keepMounted is set", () => {

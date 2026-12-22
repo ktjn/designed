@@ -10,13 +10,7 @@ import { useIconOverride } from "../designed-provider/icon-provider.js";
 import styles from "./status-indicator.module.css";
 
 export type StatusIndicatorVariant =
-  | "neutral"
-  | "info"
-  | "success"
-  | "warning"
-  | "danger"
-  | "pending"
-  | "loading";
+  "neutral" | "info" | "success" | "warning" | "danger" | "pending" | "loading";
 
 export interface StatusIndicatorProps extends HTMLAttributes<HTMLSpanElement> {
   ref?: Ref<HTMLSpanElement>;

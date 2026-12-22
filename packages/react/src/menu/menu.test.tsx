@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Menu } from "./menu";
 
@@ -44,5 +44,52 @@ describe("Menu", () => {
     expect(
       screen.getByRole("button", { name: "View" }).getAttribute("data-slot"),
     ).toBe("menu-trigger");
+  });
+
+  it("does not leak a portal scope host when open is canceled via eventDetails.cancel()", () => {
+    render(
+      <div data-brand="editorial">
+        <Menu
+          onOpenChange={(next, eventDetails) => {
+            if (next) {
+              eventDetails?.cancel();
+            }
+          }}
+        >
+          <Menu.Trigger>Options</Menu.Trigger>
+          <Menu.Content>
+            <Menu.Item>Edit</Menu.Item>
+          </Menu.Content>
+        </Menu>
+      </div>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Options" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(
+      document.body.querySelector('[data-slot="portal-theme-scope"]'),
+    ).toBeNull();
+  });
+
+  it("supports nativeButton={false} on Menu.Trigger", () => {
+    render(
+      <Menu>
+        <Menu.Trigger
+          nativeButton={false}
+          render={
+            // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+            <span role="button" tabIndex={0}>
+              Custom options
+            </span>
+          }
+        />
+        <Menu.Content>
+          <Menu.Item>Edit</Menu.Item>
+        </Menu.Content>
+      </Menu>,
+    );
+    expect(screen.getByRole("button", { name: "Custom options" }).tagName).toBe(
+      "SPAN",
+    );
   });
 });

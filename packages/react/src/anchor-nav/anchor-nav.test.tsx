@@ -1,7 +1,8 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { AnchorNav } from "./anchor-nav.js";
 
 type ObserverCallback = (entries: IntersectionObserverEntry[]) => void;
@@ -92,11 +93,125 @@ describe("AnchorNav", () => {
     expect(detailsLink.hasAttribute("data-active")).toBe(false);
 
     act(() => {
-      observerCallback?.([makeEntry(detailsSection, true, 0)]);
+      observerCallback?.([
+        makeEntry(introSection, false, -200),
+        makeEntry(detailsSection, true, 0),
+      ]);
     });
     expect(detailsLink.getAttribute("aria-current")).toBe("location");
     expect(detailsLink.getAttribute("data-active")).toBe("");
     expect(introLink.hasAttribute("aria-current")).toBe(false);
+
+    act(() => {
+      observerCallback?.([makeEntry(introSection, true, -20)]);
+    });
+    expect(introLink.getAttribute("aria-current")).toBe("location");
+    expect(detailsLink.hasAttribute("aria-current")).toBe(false);
+  });
+
+  it("observes dynamically mounted links, clears stale activeId on unmount, and handles click active state and non-fragment links", () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
+
+    const { rerender } = render(
+      <>
+        <AnchorNav>
+          <AnchorNav.List />
+        </AnchorNav>
+        <section id="late">Late section</section>
+      </>,
+    );
+
+    rerender(
+      <>
+        <AnchorNav>
+          <AnchorNav.List>
+            <AnchorNav.Item>
+              <AnchorNav.Link href="#late">Late</AnchorNav.Link>
+            </AnchorNav.Item>
+            <AnchorNav.Item>
+              <AnchorNav.Link href="https://example.com">
+                External
+              </AnchorNav.Link>
+            </AnchorNav.Item>
+          </AnchorNav.List>
+        </AnchorNav>
+        <section id="late">Late section</section>
+      </>,
+    );
+
+    const lateSection = document.getElementById("late") as HTMLElement;
+    expect(observedTargets).toContain(lateSection);
+
+    const lateLink = screen.getByRole("link", { name: "Late" });
+    fireEvent.click(lateLink, { ctrlKey: true });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    fireEvent.click(lateLink);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(lateLink.getAttribute("aria-current")).toBe("location");
+
+    const externalLink = screen.getByRole("link", { name: "External" });
+    const extEvent = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+    });
+    externalLink.dispatchEvent(extEvent);
+    expect(extEvent.defaultPrevented).toBe(false);
+
+    rerender(
+      <>
+        <AnchorNav>
+          <AnchorNav.List>
+            <AnchorNav.Item>
+              <AnchorNav.Link href="https://example.com">
+                External
+              </AnchorNav.Link>
+            </AnchorNav.Item>
+          </AnchorNav.List>
+        </AnchorNav>
+        <section id="late">Late section</section>
+      </>,
+    );
+
+    rerender(
+      <>
+        <AnchorNav>
+          <AnchorNav.List>
+            <AnchorNav.Item>
+              <AnchorNav.Link href="#late">Late</AnchorNav.Link>
+            </AnchorNav.Item>
+          </AnchorNav.List>
+        </AnchorNav>
+        <section id="late">Late section</section>
+      </>,
+    );
+    expect(
+      screen.getByRole("link", { name: "Late" }).hasAttribute("aria-current"),
+    ).toBe(false);
+  });
+
+  it("omits default aria-label when aria-labelledby is set and supports I18nProvider", () => {
+    render(
+      <I18nProvider messages={{ tableOfContents: "Inhaltsverzeichnis" }}>
+        <AnchorNav>
+          <AnchorNav.List />
+        </AnchorNav>
+        <h2 id="toc-heading">On this page</h2>
+        <AnchorNav aria-labelledby="toc-heading">
+          <AnchorNav.List />
+        </AnchorNav>
+      </I18nProvider>,
+    );
+
+    expect(
+      screen.getByRole("navigation", { name: "Inhaltsverzeichnis" }),
+    ).toBeTruthy();
+    const labelledNav = screen.getByRole("navigation", {
+      name: "On this page",
+    });
+    expect(labelledNav.hasAttribute("aria-label")).toBe(false);
   });
 
   it("scrolls smoothly by default when clicking a link", async () => {

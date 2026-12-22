@@ -8,12 +8,14 @@ import {
   useState,
 } from "react";
 import { Button } from "../button/button.js";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import {
   Popover,
   type PopoverAlign,
   type PopoverSide,
 } from "../popover/popover.js";
 import type { ChangeEventDetails } from "../shared/change-event-details.js";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
 import styles from "./popconfirm.module.css";
 
 export type PopconfirmConfirmVariant = "primary" | "danger";
@@ -27,7 +29,9 @@ export interface PopconfirmProps
   cancelLabel?: string;
   confirmVariant?: PopconfirmConfirmVariant;
   onConfirm?: () => void | Promise<void>;
+  onConfirmError?: (error: unknown) => void;
   onCancel?: () => void;
+  nativeButton?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, eventDetails?: ChangeEventDetails) => void;
@@ -37,10 +41,6 @@ export interface PopconfirmProps
   alignOffset?: number;
   collisionPadding?: number | Partial<Record<PopoverSide, number>>;
   children: ReactElement;
-}
-
-function hasRenderableContent(node: ReactNode): boolean {
-  return node != null && typeof node !== "boolean" && node !== "";
 }
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
@@ -56,11 +56,13 @@ export function Popconfirm({
   ref,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   confirmVariant = "primary",
   onConfirm,
+  onConfirmError,
   onCancel,
+  nativeButton,
   open,
   defaultOpen,
   onOpenChange,
@@ -73,6 +75,12 @@ export function Popconfirm({
   children,
   ...rest
 }: PopconfirmProps) {
+  const resolvedConfirmLabel = useI18nMessage(
+    "confirm",
+    confirmLabel,
+    "Confirm",
+  );
+  const resolvedCancelLabel = useI18nMessage("cancel", cancelLabel, "Cancel");
   const isControlled = open !== undefined;
   const [uncontrolledOpen, setUncontrolledOpen] = useState(
     Boolean(defaultOpen),
@@ -81,6 +89,13 @@ export function Popconfirm({
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const mountedRef = useRef(true);
+  const openSessionRef = useRef(0);
+  const prevOpenRef = useRef(resolvedOpen);
+
+  if (resolvedOpen !== prevOpenRef.current) {
+    prevOpenRef.current = resolvedOpen;
+    openSessionRef.current += 1;
+  }
 
   useEffect(() => {
     mountedRef.current = true;
@@ -121,25 +136,33 @@ export function Popconfirm({
       return;
     }
 
-    const result = onConfirm();
+    let result: void | Promise<void>;
+    try {
+      result = onConfirm();
+    } catch (error) {
+      onConfirmError?.(error);
+      return;
+    }
     if (!isPromiseLike(result)) {
       updateOpen(false);
       return;
     }
 
+    const session = openSessionRef.current;
     pendingRef.current = true;
     setPending(true);
     let succeeded = false;
     try {
       await result;
       succeeded = true;
-    } catch {
+    } catch (error) {
       succeeded = false;
+      onConfirmError?.(error);
     } finally {
       pendingRef.current = false;
       if (mountedRef.current) {
         setPending(false);
-        if (succeeded) {
+        if (succeeded && openSessionRef.current === session) {
           updateOpen(false);
         }
       }
@@ -151,7 +174,7 @@ export function Popconfirm({
 
   return (
     <Popover open={resolvedOpen} onOpenChange={handleOpenChange}>
-      <Popover.Trigger render={children} />
+      <Popover.Trigger render={children} nativeButton={nativeButton} />
       <Popover.Content
         ref={ref}
         data-slot="popconfirm-content"
@@ -181,7 +204,7 @@ export function Popconfirm({
             disabled={pending}
             onClick={handleCancel}
           >
-            {cancelLabel}
+            {resolvedCancelLabel}
           </Button>
           <Button
             variant={confirmVariant}
@@ -189,7 +212,7 @@ export function Popconfirm({
             loading={pending}
             onClick={handleConfirm}
           >
-            {confirmLabel}
+            {resolvedConfirmLabel}
           </Button>
         </div>
       </Popover.Content>

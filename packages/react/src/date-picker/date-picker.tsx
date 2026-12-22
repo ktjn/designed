@@ -6,7 +6,7 @@ import type {
   KeyboardEvent,
   Ref,
 } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Calendar,
   type CalendarMode,
@@ -17,13 +17,22 @@ import {
 import {
   useI18nMessage,
   useI18nMessages,
+  useLocale,
 } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import {
   useDialogPortalContainer,
   usePortalActivity,
 } from "../dialog/use-dialog-portal-container.js";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
+import type { ChangeEventDetails } from "../shared/change-event-details.js";
+import { useMergedRefs } from "../shared/merge-refs.js";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import styles from "./date-picker.module.css";
 
 export type DatePickerSide = "top" | "right" | "bottom" | "left";
@@ -62,6 +71,7 @@ export interface DatePickerProps
   align?: DatePickerAlign;
   alignOffset?: number;
   collisionPadding?: number | Partial<Record<DatePickerSide, number>>;
+  onOpenChange?: (open: boolean, eventDetails?: ChangeEventDetails) => void;
 }
 
 function defaultFormatValidationMessage(
@@ -101,6 +111,7 @@ export function DatePicker({
   align = "end",
   alignOffset,
   collisionPadding,
+  onOpenChange,
   id,
   className,
   onBlur,
@@ -109,6 +120,8 @@ export function DatePicker({
   "aria-invalid": ariaInvalid,
   ...rest
 }: DatePickerProps) {
+  const contextLocale = useLocale();
+  const resolvedLocale = locale ?? contextLocale;
   const Icon = useIconOverride("calendar", CalendarIcon);
   const resolvedOpenCalendarLabel = useI18nMessage(
     "openCalendar",
@@ -128,17 +141,20 @@ export function DatePicker({
   const disabledDateMessage =
     useI18nMessages().disabledDate?.trim() || "Choose an available date";
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const resolvedId = useFieldControlId(id);
-  const resolvedDisabled = disabled ?? field?.disabled ?? false;
+  const resolvedDisabled = disabled ?? field?.disabled ?? fieldsetDisabled;
   const isRangeMode = mode === "range";
   const [internalRangeValue, setInternalRangeValue] =
     useState<CalendarRangeValue | null>(defaultRangeValue ?? null);
-  const currentRangeValue = rangeValue ?? internalRangeValue;
+  const currentRangeValue =
+    rangeValue !== undefined ? rangeValue : internalRangeValue;
   const [internalValue, setInternalValue] = useState(defaultValue);
   const [draft, setDraft] = useState(value ?? defaultValue);
   const [validationFailed, setValidationFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const mergedInputRef = useMergedRefs(inputRef, ref);
   const effectiveOpen = readOnly || resolvedDisabled ? false : open;
   const activity = usePortalActivity(effectiveOpen);
   const { container, scopeRef } = useDialogPortalContainer(activity.active);
@@ -152,7 +168,7 @@ export function DatePicker({
 
   function getValidationMessage(text: string) {
     if (text === "") return "";
-    if (!parseIsoDate(text)) {
+    if (!parseIsoDate(text) || text < "0100-01-01") {
       return formatValidationMessage("invalid", { min, max });
     }
     if (min && text < min) {
@@ -166,7 +182,7 @@ export function DatePicker({
 
   const validationMessage = getValidationMessage(draft);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     inputRef.current?.setCustomValidity(validationMessage);
   }, [validationMessage]);
 
@@ -181,21 +197,14 @@ export function DatePicker({
     .filter(Boolean)
     .join(" ");
 
-  function assignRefs(node: HTMLInputElement | null) {
-    inputRef.current = node;
-    if (typeof ref === "function") {
-      ref(node);
-    } else if (ref) {
-      ref.current = node;
-    }
-  }
-
   function commitValidValue(next: string) {
     if (readOnly || resolvedDisabled) return;
     if (value === undefined) {
       setInternalValue(next);
+      setDraft(next);
+    } else {
+      setDraft(value);
     }
-    setDraft(next);
     setValidationFailed(false);
     onValueChange?.(next);
   }
@@ -217,6 +226,9 @@ export function DatePicker({
   function handleCommit() {
     inputRef.current?.setCustomValidity(validationMessage);
     setValidationFailed(validationMessage !== "");
+    if (validationMessage === "" && value !== undefined && draft !== value) {
+      setDraft(value);
+    }
   }
 
   function handleBlur(event: FocusEvent<HTMLInputElement>) {
@@ -232,7 +244,11 @@ export function DatePicker({
   }
 
   const currentValidValue =
-    validationMessage === "" ? draft : (value ?? internalValue);
+    value !== undefined
+      ? value
+      : validationMessage === ""
+        ? draft
+        : internalValue;
 
   function commitRangeValue(next: CalendarRangeValue) {
     if (rangeValue === undefined) {
@@ -253,19 +269,22 @@ export function DatePicker({
   return (
     <BasePopover.Root
       open={effectiveOpen}
-      onOpenChange={(next) => {
+      onOpenChange={(next, eventDetails) => {
         if (readOnly || resolvedDisabled) {
           setOpen(false);
           return;
         }
-        activity.onOpenChange(next);
-        setOpen(next);
+        onOpenChange?.(next, eventDetails);
+        if (!eventDetails?.isCanceled) {
+          setOpen(next);
+        }
+        activity.onOpenChange(next, eventDetails);
       }}
       onOpenChangeComplete={activity.onOpenChangeComplete}
     >
       <div data-slot="date-picker" className={classes}>
         <input
-          ref={assignRefs}
+          ref={mergedInputRef}
           data-slot="date-picker-input"
           type="text"
           inputMode={isRangeMode ? undefined : "numeric"}
@@ -274,7 +293,10 @@ export function DatePicker({
           disabled={resolvedDisabled}
           readOnly={isRangeMode || readOnly}
           placeholder={placeholder}
-          aria-describedby={ariaDescribedBy ?? field?.describedBy}
+          aria-describedby={mergeAriaDescribedBy(
+            ariaDescribedBy,
+            field?.describedBy,
+          )}
           aria-invalid={ariaInvalid ?? (resolvedInvalid || undefined)}
           onChange={
             isRangeMode
@@ -317,7 +339,7 @@ export function DatePicker({
                 min={min}
                 max={max}
                 isDateDisabled={isDateDisabled}
-                locale={locale}
+                locale={resolvedLocale}
                 weekStartsOn={weekStartsOn}
                 disabled={resolvedDisabled || Boolean(readOnly)}
                 previousMonthLabel={resolvedPreviousMonthLabel}
@@ -330,7 +352,7 @@ export function DatePicker({
                 min={min}
                 max={max}
                 isDateDisabled={isDateDisabled}
-                locale={locale}
+                locale={resolvedLocale}
                 weekStartsOn={weekStartsOn}
                 disabled={resolvedDisabled || Boolean(readOnly)}
                 previousMonthLabel={resolvedPreviousMonthLabel}

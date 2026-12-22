@@ -40,17 +40,17 @@ function DialogRoot({
   return (
     <PortalActivityContext.Provider value={activity.active}>
       <BaseDialog.Root
+        {...rest}
         open={open}
         defaultOpen={defaultOpen}
         onOpenChange={(next, eventDetails) => {
-          activity.onOpenChange(next);
           onOpenChange?.(next, eventDetails);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={(next) => {
           activity.onOpenChangeComplete(next);
           onOpenChangeComplete?.(next);
         }}
-        {...rest}
       />
     </PortalActivityContext.Provider>
   );
@@ -60,6 +60,7 @@ export interface DialogTriggerProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
   render?: ReactElement;
+  nativeButton?: boolean;
   children?: ReactNode;
 }
 
@@ -168,6 +169,7 @@ export interface DialogCloseProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
   render?: ReactElement;
+  nativeButton?: boolean;
   children?: ReactNode;
 }
 

@@ -2,6 +2,8 @@ import type { IconProps } from "@ktjn/designed-icons";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { IconProvider } from "../designed-provider/icon-provider.js";
+import { Field } from "../field/field.js";
+import { Fieldset } from "../fieldset/fieldset.js";
 import { Select } from "./select";
 
 function CustomChevronIcon(props: IconProps) {
@@ -98,5 +100,31 @@ describe("Select", () => {
       </IconProvider>,
     );
     expect(screen.getByTestId("custom-icon")).toBeTruthy();
+  });
+
+  it("merges aria-describedby with Field, respects Fieldset disabled, and accepts null value", () => {
+    render(
+      <Fieldset disabled>
+        <Field>
+          <Field.Label>Plan</Field.Label>
+          <Select value={null} defaultValue={null}>
+            <Select.Trigger aria-describedby="extra-note">
+              <Select.Value placeholder="Choose a plan" />
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="basic">Basic</Select.Item>
+            </Select.Content>
+          </Select>
+          <Field.Description>Pick one</Field.Description>
+          <span id="extra-note">Extra note</span>
+        </Field>
+      </Fieldset>,
+    );
+
+    const trigger = screen.getByRole("combobox") as HTMLButtonElement;
+    expect(trigger.disabled).toBe(true);
+    const describedBy = trigger.getAttribute("aria-describedby") ?? "";
+    expect(describedBy).toContain("extra-note");
+    expect(describedBy).toContain(screen.getByText("Pick one").id);
   });
 });

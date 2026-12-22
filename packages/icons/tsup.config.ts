@@ -13,13 +13,12 @@ function collectSourceFilesSync(dir: string): string[] {
     )
     .map((entry) =>
       path.join(entry.parentPath, entry.name).split(path.sep).join("/"),
-    );
+    )
+    .filter((filePath) => filePath !== "src/types.ts");
 }
 
 export default defineConfig({
   entry: collectSourceFilesSync("src"),
-  // No bundling: each icon ships as its own module so consumers only pay
-  // for the icons they actually import (icon-level tree shaking).
   bundle: false,
   format: ["esm"],
   dts: false,

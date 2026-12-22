@@ -18,6 +18,9 @@ export function ScrollArea({
   className,
   style,
   children,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  role,
   ...rest
 }: ScrollAreaProps) {
   const classes = [styles.root, className].filter(Boolean).join(" ");
@@ -31,6 +34,8 @@ export function ScrollArea({
       : style;
   const showVertical = orientation === "vertical" || orientation === "both";
   const showHorizontal = orientation === "horizontal" || orientation === "both";
+  const hasAccessibleName =
+    ariaLabel !== undefined || ariaLabelledBy !== undefined;
 
   return (
     <BaseScrollArea.Root
@@ -43,7 +48,9 @@ export function ScrollArea({
       <BaseScrollArea.Viewport
         data-slot="scroll-area-viewport"
         className={styles.viewport}
-        tabIndex={0}
+        role={role ?? (hasAccessibleName ? "region" : undefined)}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
       >
         <BaseScrollArea.Content
           data-slot="scroll-area-content"

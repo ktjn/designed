@@ -1,6 +1,13 @@
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
+import { CheckIcon, MinusIcon } from "@ktjn/designed-icons";
 import type { HTMLAttributes, Ref } from "react";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import { useIconOverride } from "../designed-provider/icon-provider.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import type { ChangeEventDetails } from "../shared/change-event-details.js";
 import styles from "./checkbox.module.css";
 
@@ -16,6 +23,7 @@ export interface CheckboxProps
     eventDetails?: ChangeEventDetails,
   ) => void;
   disabled?: boolean;
+  invalid?: boolean;
   required?: boolean;
   readOnly?: boolean;
   indeterminate?: boolean;
@@ -29,6 +37,7 @@ export function Checkbox({
   ref,
   onCheckedChange,
   disabled,
+  invalid,
   size = "medium",
   id,
   className,
@@ -37,7 +46,13 @@ export function Checkbox({
   ...rest
 }: CheckboxProps) {
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const resolvedId = useFieldControlId(id);
+  const resolvedDisabled =
+    disabled ?? field?.disabled ?? (fieldsetDisabled || undefined);
+  const resolvedInvalid = invalid ?? field?.invalid;
+  const CheckGlyph = useIconOverride("check", CheckIcon);
+  const MinusGlyph = useIconOverride("minus", MinusIcon);
   const classes = [styles.root, styles[size], className]
     .filter(Boolean)
     .join(" ");
@@ -46,9 +61,12 @@ export function Checkbox({
       ref={ref}
       data-slot="checkbox"
       id={resolvedId}
-      disabled={disabled ?? field?.disabled}
-      aria-describedby={ariaDescribedBy ?? field?.describedBy}
-      aria-invalid={ariaInvalid ?? (field?.invalid || undefined)}
+      disabled={resolvedDisabled}
+      aria-describedby={mergeAriaDescribedBy(
+        ariaDescribedBy,
+        field?.describedBy,
+      )}
+      aria-invalid={ariaInvalid ?? (resolvedInvalid ? true : undefined)}
       className={classes}
       onCheckedChange={(checked, eventDetails) =>
         onCheckedChange?.(checked, eventDetails)
@@ -56,39 +74,8 @@ export function Checkbox({
       {...rest}
     >
       <BaseCheckbox.Indicator className={styles.indicator}>
-        <svg
-          viewBox="0 0 16 16"
-          aria-hidden="true"
-          focusable="false"
-          className={styles.checkmark}
-        >
-          <path
-            d="M3 8.5L6.5 12L13 4.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        {/* Indeterminate gets its own dash glyph -- CSS toggles which of
-            these two is visible via the indicator's data-indeterminate
-            attribute. Previously both checked and indeterminate rendered
-            the same checkmark, so the two states were visually identical. */}
-        <svg
-          viewBox="0 0 16 16"
-          aria-hidden="true"
-          focusable="false"
-          className={styles.dash}
-        >
-          <path
-            d="M3 8H13"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
+        <CheckGlyph aria-hidden="true" className={styles.checkmark} />
+        <MinusGlyph aria-hidden="true" className={styles.dash} />
       </BaseCheckbox.Indicator>
     </BaseCheckbox.Root>
   );

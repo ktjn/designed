@@ -1,7 +1,10 @@
 import { EyeIcon, EyeOffIcon } from "@ktjn/designed-icons";
 import type { InputHTMLAttributes, Ref } from "react";
 import { useState } from "react";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
+import { useFieldContext } from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import { InputGroup } from "../input-group/input-group.js";
 import styles from "./password-input.module.css";
 
@@ -21,18 +24,37 @@ export function PasswordInput({
   visible,
   defaultVisible = false,
   onVisibleChange,
-  showLabel = "Show password",
-  hideLabel = "Hide password",
+  showLabel,
+  hideLabel,
   invalid,
+  disabled,
   className,
   ...rest
 }: PasswordInputProps) {
+  const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
+  const resolvedDisabled = Boolean(
+    disabled ?? field?.disabled ?? fieldsetDisabled,
+  );
+  const resolvedShowLabel = useI18nMessage(
+    "showPassword",
+    showLabel,
+    "Show password",
+  );
+  const resolvedHideLabel = useI18nMessage(
+    "hidePassword",
+    hideLabel,
+    "Hide password",
+  );
   const [internalVisible, setInternalVisible] = useState(defaultVisible);
   const currentVisible = visible ?? internalVisible;
   const HideIcon = useIconOverride("eyeOff", EyeOffIcon);
   const ShowIcon = useIconOverride("eye", EyeIcon);
 
   function toggleVisible() {
+    if (resolvedDisabled) {
+      return;
+    }
     const next = !currentVisible;
     if (visible === undefined) {
       setInternalVisible(next);
@@ -47,14 +69,15 @@ export function PasswordInput({
         data-slot="password-input"
         type={currentVisible ? "text" : "password"}
         invalid={invalid}
+        disabled={resolvedDisabled}
         {...rest}
       />
       <InputGroup.Addon align="end">
         <button
           type="button"
           data-slot="password-input-toggle"
-          aria-label={currentVisible ? hideLabel : showLabel}
-          aria-pressed={currentVisible}
+          disabled={resolvedDisabled}
+          aria-label={currentVisible ? resolvedHideLabel : resolvedShowLabel}
           onClick={toggleVisible}
           className={styles.toggle}
         >

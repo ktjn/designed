@@ -1,6 +1,11 @@
 import { Slider as BaseSlider } from "@base-ui/react/slider";
 import { type HTMLAttributes, type Ref, useCallback } from "react";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import styles from "./slider.module.css";
 
 export type SliderValue = number | readonly number[];
@@ -18,6 +23,7 @@ export interface SliderProps
   max?: number;
   step?: number;
   disabled?: boolean;
+  invalid?: boolean;
   name?: string;
 }
 
@@ -30,6 +36,7 @@ export function Slider({
   max = 100,
   step = 1,
   disabled,
+  invalid,
   name,
   id,
   className,
@@ -40,9 +47,22 @@ export function Slider({
   ...rest
 }: SliderProps) {
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const resolvedId = useFieldControlId(id);
-  const resolvedDisabled = disabled ?? field?.disabled ?? false;
-  const resolvedInvalid = ariaInvalid ?? (field?.invalid || undefined);
+  const resolvedDisabled = Boolean(
+    disabled ?? field?.disabled ?? fieldsetDisabled,
+  );
+  const resolvedInvalidProp = invalid ?? field?.invalid ?? false;
+  const resolvedInvalid = ariaInvalid ?? (resolvedInvalidProp || undefined);
+  const isInvalid =
+    resolvedInvalid !== undefined &&
+    resolvedInvalid !== false &&
+    resolvedInvalid !== "false";
+  const resolvedLabelledBy = ariaLabelledBy ?? field?.labelId;
+  const resolvedDescribedBy = mergeAriaDescribedBy(
+    ariaDescribedBy,
+    field?.describedBy,
+  );
   const setThumbInvalid = useCallback(
     (input: HTMLInputElement | null) => {
       if (!input) return;
@@ -55,7 +75,9 @@ export function Slider({
     [resolvedInvalid],
   );
   const initialValues = value ?? defaultValue;
-  const thumbCount = Array.isArray(initialValues) ? initialValues.length : 1;
+  const thumbCount = Array.isArray(initialValues)
+    ? Math.max(1, initialValues.length)
+    : 1;
   const thumbIndices = Array.from({ length: thumbCount }, (_, i) => i);
   const classes = [styles.root, className].filter(Boolean).join(" ");
 
@@ -63,6 +85,7 @@ export function Slider({
     <BaseSlider.Root
       ref={ref}
       data-slot="slider"
+      data-invalid={isInvalid ? "" : undefined}
       id={resolvedId}
       value={value}
       defaultValue={defaultValue}
@@ -72,8 +95,7 @@ export function Slider({
       step={step}
       disabled={resolvedDisabled}
       name={name}
-      aria-labelledby={ariaLabelledBy}
-      aria-invalid={resolvedInvalid}
+      aria-labelledby={resolvedLabelledBy}
       className={classes}
       {...rest}
     >
@@ -96,8 +118,8 @@ export function Slider({
                     : ariaLabel
                   : undefined
               }
-              aria-labelledby={ariaLabelledBy}
-              aria-describedby={ariaDescribedBy ?? field?.describedBy}
+              aria-labelledby={resolvedLabelledBy}
+              aria-describedby={resolvedDescribedBy}
               className={styles.thumb}
             />
           ))}

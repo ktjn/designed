@@ -73,17 +73,6 @@
   inset-block: -0.25rem;
 }
 
-.handle:hover:not([data-disabled]) {
-  background: var(--ds-color-border-strong);
-  color: var(--ds-color-foreground-default);
-}
-
-.handle[data-dragging]:not([data-disabled]),
-.handle:active:not([data-disabled]) {
-  background: var(--ds-color-action-primary-default);
-  color: var(--ds-color-action-primary-foreground);
-}
-
 .handle:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 2px;
@@ -93,6 +82,17 @@
 .handle[data-disabled] {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.handle:hover:not([data-disabled]) {
+  background: var(--ds-color-border-strong);
+  color: var(--ds-color-foreground-default);
+}
+
+.handle[data-dragging]:not([data-disabled]),
+.handle:active:not([data-disabled]) {
+  background: var(--ds-color-action-primary-default);
+  color: var(--ds-color-action-primary-foreground);
 }
 
 .grip {

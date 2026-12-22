@@ -1,4 +1,4 @@
-# @ktjn/design-tokens
+# @ktjn/designed-tokens
 
 ## 0.7.0
 

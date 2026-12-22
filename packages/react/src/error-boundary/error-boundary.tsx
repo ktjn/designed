@@ -1,6 +1,7 @@
 import { AlertTriangleIcon, type IconProps } from "@ktjn/designed-icons";
 import { Component, type ComponentType, type ReactNode } from "react";
 import { Button } from "../button/button.js";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import styles from "./error-boundary.module.css";
 
@@ -12,8 +13,7 @@ export interface ErrorBoundaryClassNames {
 }
 
 export type ErrorBoundaryFallback =
-  | ReactNode
-  | ((props: { error: Error; reset: () => void }) => ReactNode);
+  ReactNode | ((props: { error: Error; reset: () => void }) => ReactNode);
 
 export interface ErrorBoundaryProps {
   children?: ReactNode;
@@ -25,10 +25,17 @@ export interface ErrorBoundaryProps {
 
 interface ErrorBoundaryRootProps extends ErrorBoundaryProps {
   fallbackIcon: ComponentType<IconProps>;
+  defaultTitle: string;
+  defaultRetryLabel: string;
 }
 
 interface ErrorBoundaryState {
+  hasError: boolean;
   error: Error | null;
+}
+
+function normalizeError(thrown: unknown): Error {
+  return thrown instanceof Error ? thrown : new Error(String(thrown));
 }
 
 function resetKeysChanged(
@@ -38,26 +45,26 @@ function resetKeysChanged(
   if (previous === next) return false;
   if (!previous || !next) return previous !== next;
   if (previous.length !== next.length) return true;
-  return previous.some((value, index) => value !== next[index]);
+  return previous.some((value, index) => !Object.is(value, next[index]));
 }
 
 class ErrorBoundaryRoot extends Component<
   ErrorBoundaryRootProps,
   ErrorBoundaryState
 > {
-  state: ErrorBoundaryState = { error: null };
+  state: ErrorBoundaryState = { hasError: false, error: null };
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { error };
+  static getDerivedStateFromError(thrown: unknown): ErrorBoundaryState {
+    return { hasError: true, error: normalizeError(thrown) };
   }
 
-  componentDidCatch(error: Error, info: { componentStack?: string | null }) {
-    this.props.onError?.(error, info);
+  componentDidCatch(thrown: unknown, info: { componentStack?: string | null }) {
+    this.props.onError?.(normalizeError(thrown), info);
   }
 
   componentDidUpdate(prevProps: ErrorBoundaryRootProps) {
     if (
-      this.state.error &&
+      this.state.hasError &&
       resetKeysChanged(prevProps.resetKeys, this.props.resetKeys)
     ) {
       this.reset();
@@ -65,19 +72,21 @@ class ErrorBoundaryRoot extends Component<
   }
 
   reset = () => {
-    this.setState({ error: null });
+    this.setState({ hasError: false, error: null });
   };
 
   render() {
-    const { error } = this.state;
+    const { hasError, error } = this.state;
     const {
       children,
       fallback,
       classNames,
       fallbackIcon: FallbackIcon,
+      defaultTitle,
+      defaultRetryLabel,
     } = this.props;
 
-    if (!error) {
+    if (!hasError || !error) {
       return children;
     }
 
@@ -101,25 +110,31 @@ class ErrorBoundaryRoot extends Component<
       .join(" ");
 
     return (
-      <div data-slot="error-boundary-fallback" className={styles.root}>
+      <div
+        role="alert"
+        data-slot="error-boundary-fallback"
+        className={styles.root}
+      >
         <div data-slot="error-boundary-fallback-icon" className={iconClasses}>
           <FallbackIcon aria-hidden="true" />
         </div>
         <h2 data-slot="error-boundary-fallback-title" className={titleClasses}>
-          Something went wrong
+          {defaultTitle}
         </h2>
-        <p
-          data-slot="error-boundary-fallback-description"
-          className={descriptionClasses}
-        >
-          {error.message}
-        </p>
+        {error.message ? (
+          <p
+            data-slot="error-boundary-fallback-description"
+            className={descriptionClasses}
+          >
+            {error.message}
+          </p>
+        ) : null}
         <div
           data-slot="error-boundary-fallback-action"
           className={actionClasses}
         >
           <Button type="button" onClick={this.reset}>
-            Try again
+            {defaultRetryLabel}
           </Button>
         </div>
       </div>
@@ -129,5 +144,19 @@ class ErrorBoundaryRoot extends Component<
 
 export function ErrorBoundary(props: ErrorBoundaryProps) {
   const FallbackIcon = useIconOverride("alertTriangle", AlertTriangleIcon);
-  return <ErrorBoundaryRoot {...props} fallbackIcon={FallbackIcon} />;
+  const defaultTitle = useI18nMessage(
+    "somethingWentWrong",
+    undefined,
+    "Something went wrong",
+  );
+  const defaultRetryLabel = useI18nMessage("tryAgain", undefined, "Try again");
+
+  return (
+    <ErrorBoundaryRoot
+      {...props}
+      fallbackIcon={FallbackIcon}
+      defaultTitle={defaultTitle}
+      defaultRetryLabel={defaultRetryLabel}
+    />
+  );
 }

@@ -20,6 +20,11 @@
   gap: var(--ds-space-stack-sm);
 }
 
+.root[data-orientation="vertical"] .group {
+  flex-direction: column;
+  align-items: stretch;
+}
+
 .button,
 .link {
   display: inline-flex;
@@ -42,20 +47,21 @@
   transition: background-color 120ms ease;
 }
 
-.button:hover,
-.link:hover {
-  background: var(--ds-color-background-muted);
-}
-
 .button:focus-visible,
 .link:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 2px;
 }
 
+.button:disabled,
 .button[data-disabled] {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.button:hover:not([data-disabled], :disabled),
+.link:hover {
+  background: var(--ds-color-background-muted);
 }
 
 .separator {
@@ -84,5 +90,15 @@
   .button,
   .link {
     border: 1px solid ButtonText;
+  }
+
+  .button:focus-visible,
+  .link:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .separator {
+    background: CanvasText;
+    forced-color-adjust: none;
   }
 }

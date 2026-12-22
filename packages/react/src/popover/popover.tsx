@@ -33,14 +33,14 @@ function PopoverRoot({
   return (
     <PortalActivityContext.Provider value={activity.active}>
       <BasePopover.Root
+        {...rest}
         open={open}
         defaultOpen={defaultOpen}
         onOpenChange={(next, eventDetails) => {
-          activity.onOpenChange(next);
           onOpenChange?.(next, eventDetails);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
-        {...rest}
       />
     </PortalActivityContext.Provider>
   );
@@ -50,6 +50,7 @@ export interface PopoverTriggerProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
   render?: ReactElement;
+  nativeButton?: boolean;
   children?: ReactNode;
 }
 
@@ -140,16 +141,25 @@ function PopoverTitle({ className, ...rest }: PopoverTitleProps) {
 export interface PopoverDescriptionProps
   extends HTMLAttributes<HTMLParagraphElement> {
   ref?: Ref<HTMLParagraphElement>;
+  render?: ReactElement;
   children?: ReactNode;
 }
 
-function PopoverDescription({ className, ...rest }: PopoverDescriptionProps) {
+function PopoverDescription({
+  render,
+  className,
+  ...rest
+}: PopoverDescriptionProps) {
+  const classes = render
+    ? className
+    : className
+      ? `${styles.description} ${className}`
+      : styles.description;
   return (
     <BasePopover.Description
       data-slot="popover-description"
-      className={
-        className ? `${styles.description} ${className}` : styles.description
-      }
+      render={render}
+      className={classes}
       {...rest}
     />
   );
@@ -159,6 +169,7 @@ export interface PopoverCloseProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
   render?: ReactElement;
+  nativeButton?: boolean;
   children?: ReactNode;
 }
 

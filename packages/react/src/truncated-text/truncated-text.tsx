@@ -1,5 +1,7 @@
-import type { HTMLAttributes, ReactNode, Ref } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
+import { useRef, useState } from "react";
+import { useMergedRefs } from "../shared/merge-refs.js";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import styles from "./truncated-text.module.css";
 
@@ -15,63 +17,63 @@ export function TruncatedText({
   lines = 1,
   showTooltip = true,
   className,
+  style,
   children,
   ...rest
 }: TruncatedTextProps) {
   const [truncated, setTruncated] = useState(false);
   const elementRef = useRef<HTMLSpanElement | null>(null);
+  const mergedRef = useMergedRefs(elementRef, ref);
+  const clampedLines = Number.isFinite(lines)
+    ? Math.max(1, Math.floor(lines))
+    : 1;
 
-  function assignRefs(node: HTMLSpanElement | null) {
-    elementRef.current = node;
-    if (typeof ref === "function") {
-      ref(node);
-    } else if (ref) {
-      ref.current = node;
-    }
-  }
-
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const node = elementRef.current;
     if (!node) return;
     const measure = () => {
       setTruncated(
-        lines === 1
+        clampedLines === 1
           ? node.scrollWidth > node.clientWidth
           : node.scrollHeight > node.clientHeight,
       );
     };
     measure();
-    // Guards against a CSS Modules stylesheet that hasn't applied yet at
-    // mount time (e.g. a brief flash-of-unstyled-content in dev/test
-    // bundlers), which would make clientWidth report the unclipped width
-    // and miss real overflow on the very first measurement.
     const raf = requestAnimationFrame(measure);
+    if (typeof ResizeObserver === "undefined") {
+      return () => {
+        cancelAnimationFrame(raf);
+      };
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
     };
-  }, [lines]);
+  }, [clampedLines, children]);
 
   const classes = [styles.root, className].filter(Boolean).join(" ");
+  const mergedStyle = (
+    clampedLines > 1 ? { ...style, "--lines": clampedLines } : style
+  ) as CSSProperties | undefined;
+  const tabIndex =
+    truncated && showTooltip ? (rest.tabIndex ?? 0) : rest.tabIndex;
+
   const element = (
     <span
-      ref={assignRefs}
-      data-slot="truncated-text"
-      data-lines={lines === 1 ? undefined : lines}
-      style={lines === 1 ? undefined : ({ "--lines": lines } as never)}
-      className={classes}
       {...rest}
+      ref={mergedRef}
+      data-slot="truncated-text"
+      data-lines={clampedLines === 1 ? undefined : clampedLines}
+      style={mergedStyle}
+      tabIndex={tabIndex}
+      className={classes}
     >
       {children}
     </span>
   );
 
-  // The tooltip wrapper is always present (never conditionally swapped in
-  // for the bare span) so toggling `truncated` can't force React to unmount
-  // and remount the measured node -- that remount was discarding the very
-  // state update it was reacting to.
   return (
     <Tooltip content={children} disabled={!showTooltip || !truncated}>
       {element}

@@ -1,5 +1,7 @@
 import { Meter as BaseMeter } from "@base-ui/react/meter";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
+import { useLocale } from "../designed-provider/i18n-provider.js";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
 import styles from "./meter.module.css";
 
 export type MeterVariant = "default" | "success" | "warning" | "danger";
@@ -26,6 +28,13 @@ export function Meter({
   className,
   ...rest
 }: MeterProps) {
+  const locale = useLocale();
+  const safeMin = Number.isFinite(min) ? min : 0;
+  const rawMax = Number.isFinite(max) ? max : 100;
+  const safeMax = Math.max(rawMax, safeMin);
+  const rawValue = Number.isFinite(value) ? value : safeMin;
+  const safeValue = Math.min(safeMax, Math.max(safeMin, rawValue));
+  const hasLabel = hasRenderableContent(label);
   const classes = [
     styles.root,
     variant !== "default" ? styles[variant] : undefined,
@@ -38,15 +47,16 @@ export function Meter({
     <BaseMeter.Root
       ref={ref}
       data-slot="meter"
-      value={value}
-      min={min}
-      max={max}
+      value={safeValue}
+      min={safeMin}
+      max={safeMax}
+      locale={locale}
       className={classes}
       {...rest}
     >
-      {label || showValue ? (
+      {hasLabel || showValue ? (
         <div data-slot="meter-header" className={styles.header}>
-          {label ? (
+          {hasLabel ? (
             <BaseMeter.Label data-slot="meter-label" className={styles.label}>
               {label}
             </BaseMeter.Label>

@@ -6,7 +6,11 @@ import type {
   ReactNode,
   Ref,
 } from "react";
-import { useFieldContext } from "../field/field-context.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import type { ChangeEventDetails } from "../shared/change-event-details.js";
 import styles from "./radio-group.module.css";
 
@@ -18,6 +22,7 @@ export interface RadioGroupProps<Value = string>
   defaultValue?: Value;
   onValueChange?: (value: Value, eventDetails?: ChangeEventDetails) => void;
   disabled?: boolean;
+  invalid?: boolean;
   required?: boolean;
   readOnly?: boolean;
   children?: ReactNode;
@@ -25,19 +30,35 @@ export interface RadioGroupProps<Value = string>
 
 function RadioGroupRoot<Value = string>({
   disabled,
+  invalid,
   className,
   onValueChange,
+  "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
   ...rest
 }: RadioGroupProps<Value>) {
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
+  const resolvedDisabled = disabled ?? field?.disabled ?? fieldsetDisabled;
+  const resolvedInvalidProp = invalid ?? field?.invalid ?? false;
+  const resolvedAriaInvalid = ariaInvalid ?? (resolvedInvalidProp || undefined);
+  const isInvalid =
+    resolvedAriaInvalid !== undefined &&
+    resolvedAriaInvalid !== false &&
+    resolvedAriaInvalid !== "false";
+
   return (
     <BaseRadioGroup
       data-slot="radio-group"
-      disabled={disabled ?? field?.disabled}
-      aria-describedby={ariaDescribedBy ?? field?.describedBy}
-      aria-invalid={ariaInvalid ?? (field?.invalid || undefined)}
+      data-invalid={isInvalid ? "" : undefined}
+      disabled={resolvedDisabled}
+      aria-labelledby={ariaLabelledBy ?? field?.labelId}
+      aria-describedby={mergeAriaDescribedBy(
+        ariaDescribedBy,
+        field?.describedBy,
+      )}
+      aria-invalid={resolvedAriaInvalid}
       className={className ? `${styles.root} ${className}` : styles.root}
       onValueChange={(value, eventDetails) =>
         onValueChange?.(value, eventDetails)
@@ -60,6 +81,8 @@ function RadioGroupItem<Value = string>({
   disabled,
   className,
   children,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
   ...rest
 }: RadioGroupItemProps<Value>) {
   return (
@@ -72,6 +95,8 @@ function RadioGroupItem<Value = string>({
       <BaseRadio.Root
         value={value}
         disabled={disabled}
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
         className={styles.radio}
       >
         <BaseRadio.Indicator className={styles.indicator} />

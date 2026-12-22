@@ -2,11 +2,7 @@ import type { HTMLAttributes, ReactNode, Ref } from "react";
 import styles from "./badge.module.css";
 
 export type BadgeVariant =
-  | "neutral"
-  | "info"
-  | "success"
-  | "warning"
-  | "danger";
+  "neutral" | "info" | "success" | "warning" | "danger";
 export type BadgeSize = "small" | "medium" | "large";
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

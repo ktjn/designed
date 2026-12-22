@@ -1,11 +1,13 @@
 import { Fieldset as BaseFieldset } from "@base-ui/react/fieldset";
-import type {
-  FieldsetHTMLAttributes,
-  HTMLAttributes,
-  ReactNode,
-  Ref,
+import {
+  type FieldsetHTMLAttributes,
+  type HTMLAttributes,
+  type ReactNode,
+  type Ref,
+  useMemo,
 } from "react";
 import styles from "./fieldset.module.css";
+import { FieldsetContext, useFieldsetDisabled } from "./fieldset-context.js";
 
 export interface FieldsetRootProps
   extends FieldsetHTMLAttributes<HTMLFieldSetElement> {
@@ -24,16 +26,25 @@ function FieldsetRoot({
   children,
   ...rest
 }: FieldsetRootProps) {
+  const parentDisabled = useFieldsetDisabled();
+  const resolvedDisabled = Boolean(disabled || parentDisabled);
+  const contextValue = useMemo(
+    () => ({ disabled: resolvedDisabled }),
+    [resolvedDisabled],
+  );
   const classes = [styles.root, className].filter(Boolean).join(" ");
+
   return (
-    <BaseFieldset.Root
-      data-slot="fieldset"
-      disabled={disabled}
-      className={classes}
-      {...rest}
-    >
-      {children}
-    </BaseFieldset.Root>
+    <FieldsetContext.Provider value={contextValue}>
+      <BaseFieldset.Root
+        data-slot="fieldset"
+        disabled={resolvedDisabled}
+        className={classes}
+        {...rest}
+      >
+        {children}
+      </BaseFieldset.Root>
+    </FieldsetContext.Provider>
   );
 }
 

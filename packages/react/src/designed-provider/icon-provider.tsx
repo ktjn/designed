@@ -33,6 +33,19 @@ export type IconOverrides = Partial<Record<IconKey, ComponentType<IconProps>>>;
 
 const IconContext = createContext<IconOverrides>({});
 
+function mergeDefinedIcons(
+  parent: IconOverrides,
+  overrides: IconOverrides,
+): IconOverrides {
+  const next: Record<string, unknown> = { ...parent };
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value !== undefined) {
+      next[key] = value;
+    }
+  }
+  return next as IconOverrides;
+}
+
 export function useIconOverrides(): IconOverrides {
   return useContext(IconContext);
 }
@@ -46,7 +59,7 @@ export function IconProvider({
 }) {
   const parent = useIconOverrides();
   const merged = useMemo(
-    () => ({ ...parent, ...overrides }),
+    () => mergeDefinedIcons(parent, overrides),
     [parent, overrides],
   );
 

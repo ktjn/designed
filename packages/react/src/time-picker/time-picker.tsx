@@ -1,5 +1,10 @@
 import type { InputHTMLAttributes, Ref } from "react";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import styles from "./time-picker.module.css";
 
 export interface TimePickerProps
@@ -34,9 +39,10 @@ export function TimePicker({
   ...rest
 }: TimePickerProps) {
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const resolvedId = useFieldControlId(id);
   const resolvedInvalid = invalid ?? field?.invalid ?? false;
-  const resolvedDisabled = disabled ?? field?.disabled ?? false;
+  const resolvedDisabled = disabled ?? field?.disabled ?? fieldsetDisabled;
   const classes = [
     styles.root,
     resolvedInvalid ? styles.invalid : "",
@@ -57,7 +63,10 @@ export function TimePicker({
       max={max}
       step={step}
       disabled={resolvedDisabled}
-      aria-describedby={ariaDescribedBy ?? field?.describedBy}
+      aria-describedby={mergeAriaDescribedBy(
+        ariaDescribedBy,
+        field?.describedBy,
+      )}
       aria-invalid={ariaInvalid ?? (resolvedInvalid || undefined)}
       onChange={
         onValueChange ? (event) => onValueChange(event.target.value) : undefined

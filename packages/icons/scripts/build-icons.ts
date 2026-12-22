@@ -1,18 +1,27 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { transform } from "@svgr/core";
-import { optimize } from "svgo";
+import { type CustomPlugin, optimize } from "svgo";
 
 const SVG_DIR = "src/svg";
 const OUT_DIR = "src/generated";
 
-const DANGEROUS_PATTERNS = [
-  /<script/i,
-  /\son\w+\s*=/i,
-  /xlink:href\s*=\s*["']https?:/i,
-  /href\s*=\s*["']https?:/i,
-  /<foreignObject/i,
-];
+const ALLOWED_ELEMENTS = new Set([
+  "svg",
+  "path",
+  "circle",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "ellipse",
+  "g",
+  "defs",
+  "clipPath",
+  "mask",
+  "title",
+]);
 
 function toPascalCase(fileName: string): string {
   return fileName
@@ -22,14 +31,64 @@ function toPascalCase(fileName: string): string {
     .join("");
 }
 
-function assertSafe(source: string, file: string) {
-  for (const pattern of DANGEROUS_PATTERNS) {
-    if (pattern.test(source)) {
-      throw new Error(
-        `Refusing to process ${file}: matched unsafe pattern ${pattern}`,
-      );
-    }
-  }
+function hasUnsafeUrl(value: string): boolean {
+  const stripped = value.replace(
+    /url\s*\(\s*(?:["']\s*#[^\s"'()]+\s*["']|#[^\s"'()]+)\s*\)/gi,
+    "",
+  );
+  return /\burl\s*\(/i.test(stripped);
+}
+
+function createAssertSafePlugin(file: string): CustomPlugin {
+  return {
+    name: "assertSafeSvg",
+    fn: () => ({
+      instruction: {
+        enter: (node) => {
+          if (node.name.toLowerCase() === "xml-stylesheet") {
+            throw new Error(
+              `Refusing to process ${file}: unsafe pattern (disallowed processing instruction <?${node.name}>)`,
+            );
+          }
+        },
+      },
+      element: {
+        enter: (node) => {
+          if (!ALLOWED_ELEMENTS.has(node.name)) {
+            throw new Error(
+              `Refusing to process ${file}: unsafe pattern (disallowed element <${node.name}>)`,
+            );
+          }
+          for (const [attrName, attrValue] of Object.entries(node.attributes)) {
+            const lowerName = attrName.toLowerCase();
+            const localName = lowerName.includes(":")
+              ? lowerName.slice(lowerName.lastIndexOf(":") + 1)
+              : lowerName;
+            if (localName.startsWith("on")) {
+              throw new Error(
+                `Refusing to process ${file}: unsafe pattern (disallowed event attribute ${attrName})`,
+              );
+            }
+            if (localName === "style") {
+              throw new Error(
+                `Refusing to process ${file}: unsafe pattern (disallowed style attribute)`,
+              );
+            }
+            if (localName === "href") {
+              throw new Error(
+                `Refusing to process ${file}: unsafe pattern (disallowed href attribute ${attrName})`,
+              );
+            }
+            if (hasUnsafeUrl(attrValue)) {
+              throw new Error(
+                `Refusing to process ${file}: unsafe pattern (disallowed url() reference in ${attrName})`,
+              );
+            }
+          }
+        },
+      },
+    }),
+  };
 }
 
 function toComponentSource(rawTransform: string, name: string): string {
@@ -60,10 +119,15 @@ async function buildIcon(
   outDir: string,
 ): Promise<{ name: string; identifier: string }> {
   const source = await readFile(path.join(svgDir, file), "utf8");
-  assertSafe(source, file);
 
   const optimized = optimize(source, {
-    plugins: ["preset-default", "removeDimensions", "removeScripts"],
+    plugins: [
+      createAssertSafePlugin(file),
+      "preset-default",
+      "removeDimensions",
+      { name: "removeAttrs", params: { attrs: "class" } },
+      "removeScripts",
+    ],
   });
 
   const identifier = toPascalCase(file);
@@ -93,6 +157,12 @@ export async function buildIconsFrom(
   outDir: string,
 ): Promise<Array<{ name: string; identifier: string }>> {
   await mkdir(outDir, { recursive: true });
+  const existingEntries = await readdir(outDir);
+  await Promise.all(
+    existingEntries
+      .filter((entry) => entry.endsWith(".tsx"))
+      .map((entry) => rm(path.join(outDir, entry), { force: true })),
+  );
   const files = (await readdir(svgDir)).filter((file) => file.endsWith(".svg"));
   const icons = await Promise.all(
     files.map((file) => buildIcon(file, svgDir, outDir)),
@@ -108,9 +178,10 @@ export async function buildIcons() {
   return icons;
 }
 
+const entryPath = process.argv[1];
 const isCliInvocation =
-  process.argv[1] &&
-  import.meta.url === new URL(`file://${process.argv[1]}`).href;
+  entryPath !== undefined &&
+  import.meta.url === pathToFileURL(path.resolve(entryPath)).href;
 
 if (isCliInvocation) {
   buildIcons().catch((error) => {

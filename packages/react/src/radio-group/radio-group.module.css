@@ -12,6 +12,11 @@
   color: var(--ds-color-foreground-default);
 }
 
+.item:has(> [data-disabled]) {
+  color: var(--ds-color-foreground-muted);
+  cursor: not-allowed;
+}
+
 .radio {
   display: inline-flex;
   align-items: center;
@@ -28,10 +33,6 @@
   background: var(--ds-color-background-default);
 }
 
-.radio:hover:not([data-disabled]) {
-  border-color: var(--ds-color-border-strong);
-}
-
 .radio[data-checked] {
   border-color: var(--ds-color-action-primary-default);
   border-width: 2px;
@@ -45,6 +46,14 @@
 .radio:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 2px;
+}
+
+.radio:hover:not([data-disabled], [data-checked]) {
+  border-color: var(--ds-color-border-strong);
+}
+
+.root[data-invalid] .radio {
+  border-color: var(--ds-color-action-danger-default);
 }
 
 .indicator {

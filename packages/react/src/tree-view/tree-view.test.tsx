@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { DirectionProvider } from "../direction-provider/direction-provider";
 import { TreeView, type TreeViewNode } from "./tree-view";
 
 const ITEMS: TreeViewNode[] = [
@@ -125,5 +126,139 @@ describe("TreeView", () => {
   it("has no automatically detectable accessibility violations", async () => {
     const { container } = render(<TreeView items={ITEMS} />);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("renders non-focusable toggle spans, ignores toggle click on disabled nodes, and keeps focus on the parent treeitem", async () => {
+    const user = userEvent.setup();
+    render(
+      <TreeView
+        items={[
+          {
+            id: "locked",
+            label: "Locked",
+            disabled: true,
+            children: [{ id: "secret", label: "secret.txt" }],
+          },
+          ...ITEMS,
+        ]}
+      />,
+    );
+
+    const toggles = document.querySelectorAll('[data-slot="tree-view-toggle"]');
+    expect(toggles).toHaveLength(2);
+    for (const toggle of toggles) {
+      expect(toggle.tagName).toBe("SPAN");
+    }
+
+    await user.click(toggles[0] as HTMLElement);
+    expect(screen.queryByText("secret.txt")).toBeNull();
+
+    await user.click(toggles[1] as HTMLElement);
+    expect(screen.getByText("index.ts")).toBeTruthy();
+    const srcItem = screen.getByText("src").closest('[role="treeitem"]');
+    expect(document.activeElement).toBe(srcItem);
+  });
+
+  it("emits aria-setsize and aria-posinset on root and nested treeitems", () => {
+    render(<TreeView items={ITEMS} defaultExpanded={["src"]} />);
+    const items = screen.getAllByRole("treeitem");
+    expect(items[0]?.getAttribute("aria-setsize")).toBe("2");
+    expect(items[0]?.getAttribute("aria-posinset")).toBe("1");
+    expect(items[1]?.getAttribute("aria-setsize")).toBe("2");
+    expect(items[1]?.getAttribute("aria-posinset")).toBe("1");
+    expect(items[2]?.getAttribute("aria-setsize")).toBe("2");
+    expect(items[2]?.getAttribute("aria-posinset")).toBe("2");
+    expect(items[3]?.getAttribute("aria-setsize")).toBe("2");
+    expect(items[3]?.getAttribute("aria-posinset")).toBe("2");
+  });
+
+  it("walks up to the nearest enabled ancestor on ArrowLeft when direct parent is disabled", async () => {
+    const user = userEvent.setup();
+    render(
+      <TreeView
+        defaultExpanded={["root", "disabled-parent"]}
+        items={[
+          {
+            id: "root",
+            label: "Root",
+            children: [
+              {
+                id: "disabled-parent",
+                label: "Disabled Folder",
+                disabled: true,
+                children: [{ id: "leaf", label: "Leaf" }],
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    const leaf = screen
+      .getByText("Leaf")
+      .closest('[role="treeitem"]') as HTMLElement;
+    const root = screen
+      .getByText("Root")
+      .closest('[role="treeitem"]') as HTMLElement;
+    leaf.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(root);
+  });
+
+  it("reverses ArrowLeft and ArrowRight expand/collapse behavior in RTL", async () => {
+    const user = userEvent.setup();
+    render(
+      <DirectionProvider direction="rtl">
+        <TreeView items={ITEMS} />
+      </DirectionProvider>,
+    );
+
+    const src = screen
+      .getByText("src")
+      .closest('[role="treeitem"]') as HTMLElement;
+    src.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByText("index.ts")).toBeTruthy();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.queryByText("index.ts")).toBeNull();
+  });
+
+  it("scopes treeitem DOM IDs uniquely across multiple TreeView instances", () => {
+    render(
+      <>
+        <TreeView items={ITEMS} />
+        <TreeView items={ITEMS} />
+      </>,
+    );
+
+    const items = screen.getAllByRole("treeitem");
+    const ids = items.map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("supports circular typeahead, ignores modifier keys, and handles React element labels", () => {
+    render(
+      <TreeView
+        items={[
+          { id: "a1", label: <span>Alpha</span> },
+          { id: "a2", label: <span>Apricot</span> },
+          { id: "b1", label: <span>Banana</span> },
+        ]}
+      />,
+    );
+
+    const alpha = screen
+      .getByText("Alpha")
+      .closest('[role="treeitem"]') as HTMLElement;
+    const apricot = screen
+      .getByText("Apricot")
+      .closest('[role="treeitem"]') as HTMLElement;
+    alpha.focus();
+
+    fireEvent.keyDown(alpha, { key: "b", ctrlKey: true });
+    expect(document.activeElement).toBe(alpha);
+
+    fireEvent.keyDown(alpha, { key: "a" });
+    expect(document.activeElement).toBe(apricot);
   });
 });

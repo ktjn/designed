@@ -38,11 +38,6 @@
   cursor: pointer;
 }
 
-.navButton:hover:not(:disabled) {
-  background: var(--ds-color-background-subtle);
-  border-color: var(--ds-color-border-strong);
-}
-
 .navButton:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 2px;
@@ -53,9 +48,18 @@
   cursor: not-allowed;
 }
 
+.navButton:hover:not(:disabled) {
+  background: var(--ds-color-background-subtle);
+  border-color: var(--ds-color-border-strong);
+}
+
 .navButton svg {
   width: 1rem;
   height: 1rem;
+}
+
+.root:dir(rtl) .navButton svg {
+  transform: scaleX(-1);
 }
 
 .grid {
@@ -94,23 +98,9 @@
   cursor: pointer;
 }
 
-.day:hover:not(:disabled) {
-  background: var(--ds-color-background-subtle);
-}
-
 .day:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 2px;
-}
-
-.day[data-selected] {
-  background: var(--ds-color-action-primary-default);
-  color: var(--ds-color-action-primary-foreground);
-  font-weight: var(--ds-font-weight-bold);
-}
-
-.day[data-selected]:hover:not(:disabled) {
-  background: var(--ds-color-action-primary-hover);
 }
 
 .day[data-outside] {
@@ -132,15 +122,33 @@
   border-end-start-radius: 0;
 }
 
+.day[data-selected] {
+  background: var(--ds-color-action-primary-default);
+  color: var(--ds-color-action-primary-foreground);
+  font-weight: var(--ds-font-weight-bold);
+}
+
 .day:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+.day:hover:not(:disabled) {
+  background: var(--ds-color-background-subtle);
+}
+
+.day[data-selected]:hover:not(:disabled) {
+  background: var(--ds-color-action-primary-hover);
 }
 
 @media (forced-colors: active) {
   .root,
   .navButton {
     border-color: ButtonText;
+  }
+
+  .day[data-in-range] {
+    border-color: Highlight;
   }
 
   .day[data-selected] {

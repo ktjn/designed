@@ -5,6 +5,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { Field } from "../field/field";
+import { Fieldset } from "../fieldset/fieldset";
 import { Switch } from "./switch";
 
 describe("Switch", () => {
@@ -70,5 +72,49 @@ describe("Switch", () => {
   it("applies the large size class", () => {
     render(<Switch aria-label="Enable notifications" size="large" />);
     expect(screen.getByRole("switch").className).toContain("large");
+  });
+
+  it("supports invalid, value, uncheckedValue, merged aria-describedby, and Fieldset disabled", () => {
+    const { container, rerender } = render(
+      <form>
+        <Field>
+          <Field.Label>Marketing emails</Field.Label>
+          <Switch
+            name="marketing"
+            value="yes"
+            uncheckedValue="no"
+            invalid
+            aria-describedby="extra-hint"
+          />
+          <Field.Description>Receive product updates.</Field.Description>
+          <span id="extra-hint">Extra hint</span>
+        </Field>
+      </form>,
+    );
+
+    const control = screen.getByRole("switch", { name: "Marketing emails" });
+    expect(control.getAttribute("aria-invalid")).toBe("true");
+    expect(control.hasAttribute("data-invalid")).toBe(true);
+    const describedBy = control.getAttribute("aria-describedby") ?? "";
+    expect(describedBy).toContain("extra-hint");
+    expect(describedBy).toContain(
+      screen.getByText("Receive product updates.").id,
+    );
+
+    const formData = new FormData(
+      container.querySelector("form") as HTMLFormElement,
+    );
+    expect(formData.get("marketing")).toBe("no");
+
+    rerender(
+      <Fieldset disabled>
+        <Switch aria-label="Marketing emails" />
+      </Fieldset>,
+    );
+    expect(
+      screen
+        .getByRole("switch", { name: "Marketing emails" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 });

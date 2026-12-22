@@ -17,8 +17,14 @@
     border-color 120ms ease;
 }
 
-.root:hover:not([data-disabled]) {
-  border-color: var(--ds-color-border-strong);
+.root:focus-visible {
+  outline: 2px solid var(--ds-color-border-focus);
+  outline-offset: 2px;
+}
+
+.root[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .root[data-checked],
@@ -27,20 +33,18 @@
   border-color: var(--ds-color-action-primary-default);
 }
 
+.root:hover:not([data-disabled]) {
+  border-color: var(--ds-color-border-strong);
+}
+
+.root[aria-invalid]:not([aria-invalid="false"]) {
+  border-color: var(--ds-color-action-danger-default);
+}
+
 .root[data-checked]:hover:not([data-disabled]),
 .root[data-indeterminate]:hover:not([data-disabled]) {
   background: var(--ds-color-action-primary-hover);
   border-color: var(--ds-color-action-primary-hover);
-}
-
-.root[data-disabled] {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.root:focus-visible {
-  outline: 2px solid var(--ds-color-border-focus);
-  outline-offset: 2px;
 }
 
 .indicator {

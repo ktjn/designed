@@ -1,5 +1,7 @@
 import { Progress as BaseProgress } from "@base-ui/react/progress";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
+import { useLocale } from "../designed-provider/i18n-provider.js";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
 import styles from "./progress.module.css";
 
 export interface ProgressProps
@@ -10,6 +12,7 @@ export interface ProgressProps
   max?: number;
   label?: ReactNode;
   showValue?: boolean;
+  locale?: string;
 }
 
 export function Progress({
@@ -19,24 +22,30 @@ export function Progress({
   max = 100,
   label,
   showValue = false,
+  locale,
   className,
   ...rest
 }: ProgressProps) {
+  const contextLocale = useLocale();
+  const isDeterminate = value !== null && Number.isFinite(value);
+  const hasLabel = hasRenderableContent(label);
+  const showHeader = hasLabel || (showValue && isDeterminate);
   const classes = [styles.root, className].filter(Boolean).join(" ");
 
   return (
     <BaseProgress.Root
       ref={ref}
       data-slot="progress"
-      value={value}
+      value={isDeterminate ? value : null}
       min={min}
       max={max}
+      locale={locale ?? contextLocale}
       className={classes}
       {...rest}
     >
-      {label || showValue ? (
+      {showHeader ? (
         <div data-slot="progress-header" className={styles.header}>
-          {label ? (
+          {hasLabel ? (
             <BaseProgress.Label
               data-slot="progress-label"
               className={styles.label}
@@ -44,7 +53,7 @@ export function Progress({
               {label}
             </BaseProgress.Label>
           ) : null}
-          {showValue && value !== null ? (
+          {showValue && isDeterminate ? (
             <BaseProgress.Value
               data-slot="progress-value"
               className={styles.value}

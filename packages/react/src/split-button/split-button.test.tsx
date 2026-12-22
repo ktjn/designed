@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider";
 import { Menu } from "../menu/menu";
 import { SplitButton } from "./split-button";
 
@@ -42,5 +43,71 @@ describe("SplitButton", () => {
       </SplitButton>,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("disables the menu trigger when disabled or loading", () => {
+    const { rerender } = render(
+      <SplitButton disabled menu={<Menu.Item>Save as draft</Menu.Item>}>
+        Save
+      </SplitButton>,
+    );
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "More actions",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+
+    rerender(
+      <SplitButton loading menu={<Menu.Item>Save as draft</Menu.Item>}>
+        Save
+      </SplitButton>,
+    );
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "More actions",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it("keeps the menu trigger as the last child of ButtonGroup and matches size", () => {
+    const { container } = render(
+      <SplitButton size="small" menu={<Menu.Item>Save as draft</Menu.Item>}>
+        Save
+      </SplitButton>,
+    );
+    const group = container.querySelector(
+      '[data-slot="split-button"]',
+    ) as HTMLElement;
+    const trigger = screen.getByRole("button", { name: "More actions" });
+    expect(group.lastElementChild).toBe(trigger);
+    expect(trigger.className).toContain("small");
+    expect(trigger.className).not.toContain("icon");
+  });
+
+  it("uses moreActions from I18nProvider while allowing explicit menuLabel override", () => {
+    const { rerender } = render(
+      <I18nProvider messages={{ moreActions: "Plus d'actions" }}>
+        <SplitButton menu={<Menu.Item>Save as draft</Menu.Item>}>
+          Save
+        </SplitButton>
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Plus d'actions" })).toBeTruthy();
+
+    rerender(
+      <I18nProvider messages={{ moreActions: "Plus d'actions" }}>
+        <SplitButton
+          menuLabel="Extra options"
+          menu={<Menu.Item>Save as draft</Menu.Item>}
+        >
+          Save
+        </SplitButton>
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Extra options" })).toBeTruthy();
   });
 });

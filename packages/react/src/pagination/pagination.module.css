@@ -34,9 +34,20 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+    background-color var(--ds-motion-duration-fast)
+    var(--ds-motion-easing-standard),
+    border-color var(--ds-motion-duration-fast) var(--ds-motion-easing-standard),
+    color var(--ds-motion-duration-fast) var(--ds-motion-easing-standard);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--ds-color-border-focus);
+  outline-offset: 2px;
 }
 
 .button:hover:not(:disabled) {
@@ -55,19 +66,13 @@
   border-color: var(--ds-color-action-primary-hover);
 }
 
-.button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.button:focus-visible {
-  outline: 2px solid var(--ds-color-border-focus);
-  outline-offset: 2px;
-}
-
 .button svg {
   width: 1rem;
   height: 1rem;
+}
+
+:dir(rtl) .button svg {
+  transform: scaleX(-1);
 }
 
 .ellipsis {
@@ -88,6 +93,12 @@
 @media (forced-colors: active) {
   .button {
     border-color: ButtonText;
+  }
+
+  .button:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
   }
 
   .button[aria-current="page"] {

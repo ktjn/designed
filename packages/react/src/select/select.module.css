@@ -19,10 +19,6 @@
   transition: border-color 120ms ease;
 }
 
-.trigger:hover:not([data-disabled]) {
-  border-color: var(--ds-color-border-strong);
-}
-
 .trigger[data-disabled] {
   opacity: 0.5;
   cursor: not-allowed;
@@ -32,6 +28,10 @@
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 1px;
   border-color: var(--ds-color-border-focus);
+}
+
+.trigger:hover:not([data-disabled]) {
+  border-color: var(--ds-color-border-strong);
 }
 
 .trigger[aria-invalid]:not([aria-invalid="false"]) {
@@ -129,10 +129,6 @@
   font-weight: var(--ds-font-weight-medium);
 }
 
-.item[data-highlighted]:not([data-selected]) {
-  background: var(--ds-color-background-muted);
-}
-
 .item[data-highlighted] {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: -2px;
@@ -141,6 +137,10 @@
 .item[data-disabled] {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.item[data-highlighted]:not([data-selected]) {
+  background: var(--ds-color-background-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -153,6 +153,15 @@
   .trigger,
   .popup {
     border-color: CanvasText;
+  }
+
+  .trigger:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .separator {
+    background: CanvasText;
+    forced-color-adjust: none;
   }
 
   .item[data-highlighted] {

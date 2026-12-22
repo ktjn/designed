@@ -15,7 +15,7 @@ export function LiveRegion({
 }: LiveRegionProps) {
   return (
     <VisuallyHidden
-      role="status"
+      role={politeness === "assertive" ? "alert" : "status"}
       aria-live={politeness}
       aria-atomic={atomic}
       data-slot="live-region"

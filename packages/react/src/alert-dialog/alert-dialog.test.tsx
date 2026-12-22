@@ -102,4 +102,67 @@ describe("AlertDialog", () => {
     await screen.findByRole("alertdialog");
     expect(await axe(document.body)).toHaveNoViolations();
   });
+
+  it("does not leak a portal scope host when open is canceled via eventDetails.cancel()", async () => {
+    const user = userEvent.setup();
+    render(
+      <div data-brand="editorial">
+        <AlertDialog
+          onOpenChange={(next, eventDetails) => {
+            if (next) {
+              eventDetails?.cancel();
+            }
+          }}
+        >
+          <AlertDialog.Trigger>Delete account</AlertDialog.Trigger>
+          <AlertDialog.Content>
+            <AlertDialog.Title>Delete your account?</AlertDialog.Title>
+          </AlertDialog.Content>
+        </AlertDialog>
+      </div>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(
+      document.body.querySelector('[data-slot="portal-theme-scope"]'),
+    ).toBeNull();
+  });
+
+  it("forwards nativeButton={false} on Trigger and Close", async () => {
+    const user = userEvent.setup();
+    render(
+      <AlertDialog>
+        <AlertDialog.Trigger
+          nativeButton={false}
+          render={
+            // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+            <span role="button" tabIndex={0}>
+              Open alert
+            </span>
+          }
+        />
+        <AlertDialog.Content>
+          <AlertDialog.Title>Confirm action</AlertDialog.Title>
+          <AlertDialog.Close
+            nativeButton={false}
+            render={
+              // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+              <span role="button" tabIndex={0}>
+                Dismiss alert
+              </span>
+            }
+          />
+        </AlertDialog.Content>
+      </AlertDialog>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Open alert" }));
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Dismiss alert" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+  });
 });

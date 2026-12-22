@@ -1,3 +1,6 @@
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import StyleDictionary from "style-dictionary";
 import type { TransformedToken } from "style-dictionary/types";
 
@@ -333,6 +336,7 @@ async function buildComposedThemes() {
 
 export async function buildTokens() {
   const fs = await import("node:fs/promises");
+  await rm("dist", { recursive: true, force: true });
 
   await buildBase();
   const baseRaw = await fs.readFile("dist/css/base.css", "utf8");
@@ -582,9 +586,10 @@ export async function buildTokens() {
   );
 }
 
+const entryPath = process.argv[1];
 const isCliInvocation =
-  process.argv[1] &&
-  import.meta.url === new URL(`file://${process.argv[1]}`).href;
+  entryPath !== undefined &&
+  import.meta.url === pathToFileURL(path.resolve(entryPath)).href;
 
 if (isCliInvocation) {
   buildTokens().catch((error) => {

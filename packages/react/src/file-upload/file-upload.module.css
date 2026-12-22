@@ -130,14 +130,19 @@
   cursor: pointer;
 }
 
-.remove:hover:not(:disabled) {
-  background: var(--ds-color-background-muted);
-  color: var(--ds-color-foreground-default);
+.remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .remove:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 2px;
+}
+
+.remove:hover:not(:disabled) {
+  background: var(--ds-color-background-muted);
+  color: var(--ds-color-foreground-default);
 }
 
 .remove svg {

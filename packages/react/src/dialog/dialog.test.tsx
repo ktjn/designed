@@ -368,4 +368,67 @@ describe("Dialog", () => {
     await screen.findByRole("dialog");
     expect(screen.getByTestId("custom-icon")).toBeTruthy();
   });
+
+  it("does not leak a portal scope host when open is canceled via eventDetails.cancel()", async () => {
+    const user = userEvent.setup();
+    render(
+      <div data-brand="editorial">
+        <Dialog
+          onOpenChange={(next, eventDetails) => {
+            if (next) {
+              eventDetails?.cancel();
+            }
+          }}
+        >
+          <Dialog.Trigger>Delete</Dialog.Trigger>
+          <Dialog.Content>
+            <Dialog.Title>Delete item?</Dialog.Title>
+          </Dialog.Content>
+        </Dialog>
+      </div>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      document.body.querySelector('[data-slot="portal-theme-scope"]'),
+    ).toBeNull();
+  });
+
+  it("forwards nativeButton={false} on Trigger and Close for non-button render elements", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog>
+        <Dialog.Trigger
+          nativeButton={false}
+          render={
+            // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+            <span role="button" tabIndex={0}>
+              Open span
+            </span>
+          }
+        />
+        <Dialog.Content showCloseButton={false}>
+          <Dialog.Title>Custom trigger</Dialog.Title>
+          <Dialog.Close
+            nativeButton={false}
+            render={
+              // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+              <span role="button" tabIndex={0}>
+                Close span
+              </span>
+            }
+          />
+        </Dialog.Content>
+      </Dialog>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Open span" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Close span" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
 });

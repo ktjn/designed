@@ -79,4 +79,18 @@ describe("RadioCard", () => {
     );
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it("names the radio by its label and associates description via aria-describedby", async () => {
+    const { container } = render(
+      <RadioGroup aria-label="Plans">
+        <RadioCard value="basic" label="Basic" description="For individuals" />
+        <RadioCard value="pro" label="Pro" description="For teams" />
+      </RadioGroup>,
+    );
+
+    const basicRadio = screen.getByRole("radio", { name: "Basic" });
+    const description = screen.getByText("For individuals");
+    expect(basicRadio.getAttribute("aria-describedby")).toBe(description.id);
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

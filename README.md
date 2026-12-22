@@ -11,11 +11,11 @@ Framework-independent DTCG design tokens, monochrome SVG icons, and an accessibl
 
 ## Packages
 
-| Package                 | Description                                                                              | Docs                                |
-| ----------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------- |
-| `@ktjn/designed-tokens` | Zero-JS DTCG design tokens compiled to CSS custom properties, JSON, and TypeScript types | [README](packages/tokens/README.md) |
-| `@ktjn/designed-react`  | 88 accessible client-side React 19 components styled with CSS Modules and Cascade Layers | [README](packages/react/README.md)  |
-| `@ktjn/designed-icons`  | 16 tree-shakeable monochrome SVG icons using `currentColor`                              | [README](packages/icons/README.md)  |
+| Package                 | Description                                                                               | Docs                                |
+| ----------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------- |
+| `@ktjn/designed-tokens` | Zero-JS DTCG design tokens compiled to CSS custom properties, JSON, and TypeScript types  | [README](packages/tokens/README.md) |
+| `@ktjn/designed-react`  | 102 accessible client-side React 19 components styled with CSS Modules and Cascade Layers | [README](packages/react/README.md)  |
+| `@ktjn/designed-icons`  | 36 tree-shakeable monochrome SVG icons using `currentColor`                               | [README](packages/icons/README.md)  |
 
 ## Requirements & Scope
 
@@ -143,7 +143,7 @@ Guides: [Overview](https://ktjn.github.io/designed/?path=/story/overview--gettin
 Run `pnpm run ci` from the repository root before every push (requires Node.js `>=26` and `pnpm`).
 
 - Checks: locked install, Biome lint/format, package builds, TypeScript typecheck, unit tests, headless Chromium Storybook + axe tests, `publint` + `attw`, `size-limit` budgets, and packed tarball installs (`scripts/check-tarballs.ts`).
-- GitHub Actions (`.github/workflows/build.yml`) runs least-privilege, commit-SHA-pinned jobs for workspace builds, GitHub Pages Storybook deploys, Chromatic visual regression, and GitHub Packages releases via Changesets.
+- This is not re-run in CI; GitHub Actions (`.github/workflows/build.yml`) only runs least-privilege, commit-SHA-pinned jobs for GitHub Pages Storybook deploys, Chromatic visual regression, and GitHub Packages releases via Changesets — push `pnpm run ci` passes before pushing to `main`.
 
 ## Contributing & Governance
 

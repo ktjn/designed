@@ -59,6 +59,18 @@
   outline-offset: 2px;
 }
 
+.root[data-invalid] .indicator {
+  background: var(--ds-color-action-danger-default);
+}
+
+.root[data-invalid] .thumb {
+  border-color: var(--ds-color-action-danger-default);
+}
+
+.root[data-invalid] .thumb:hover {
+  border-color: var(--ds-color-action-danger-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .thumb {
     transition: none;
@@ -77,5 +89,10 @@
   .thumb {
     border-color: Highlight;
     background: Canvas;
+  }
+
+  .thumb:has(:focus-visible),
+  .thumb:focus-visible {
+    outline-color: Highlight;
   }
 }

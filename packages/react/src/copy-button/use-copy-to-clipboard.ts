@@ -3,8 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type CopyToClipboardState = "idle" | "copied" | "error";
 
 export type CopyToClipboardResult =
-  | { ok: true; value: string }
-  | { ok: false; error: unknown };
+  { ok: true; value: string } | { ok: false; error: unknown };
 
 export function useCopyToClipboard(resetMs = 2000) {
   const [state, setState] = useState<CopyToClipboardState>("idle");

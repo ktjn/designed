@@ -15,10 +15,6 @@
   margin-block-start: 0.125rem;
 }
 
-.card[data-slot="radio-card"]:hover:not(:has(> [data-disabled])) {
-  border-color: var(--ds-color-border-strong);
-}
-
 .card[data-slot="radio-card"]:has(> [data-checked]) {
   border-color: var(--ds-color-action-primary-default);
   box-shadow: inset 0 0 0 1px var(--ds-color-action-primary-default);
@@ -32,6 +28,14 @@
 
 .card[data-slot="radio-card"]:has(> [data-disabled]) {
   cursor: not-allowed;
+}
+
+.card[data-slot="radio-card"]:hover:not(
+  :has(> [data-disabled]),
+  :has(> [data-checked]),
+  :has(> :focus-visible)
+) {
+  border-color: var(--ds-color-border-strong);
 }
 
 .body {

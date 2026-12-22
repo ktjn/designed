@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import StyleDictionary from "style-dictionary";
@@ -215,6 +215,69 @@ describe("token build", () => {
     await buildTokens();
     const secondHash = await hashDir(distDir);
     expect(secondHash).toBe(firstHash);
+  });
+
+  it("cleans stale files from dist before writing build outputs", async () => {
+    const staleFile = path.join(distDir, "css/stale-artifact.css");
+    await writeFile(staleFile, ":root { --stale: 1; }\n");
+    await buildTokens();
+    await expect(access(staleFile)).rejects.toThrow();
+  });
+
+  it("emits light-dark() @supports blocks and @scope rules across composed theme stylesheets", async () => {
+    const lightDarkSupport = "@supports (color: light-dark(white, black))";
+    const [darkCss, moreCss, defaultBrandCss, editorialCss] = await Promise.all(
+      [
+        readFile(path.join(distDir, "css/schemes/dark.css"), "utf8"),
+        readFile(path.join(distDir, "css/contrasts/more.css"), "utf8"),
+        readFile(path.join(distDir, "css/brands/default.css"), "utf8"),
+        readFile(path.join(distDir, "css/brands/editorial.css"), "utf8"),
+      ],
+    );
+
+    const extractModernBlock = (css: string): string => {
+      const start = css.indexOf(lightDarkSupport);
+      expect(start).toBeGreaterThan(-1);
+      return css.slice(start);
+    };
+
+    const darkModern = extractModernBlock(darkCss);
+    expect(darkModern).toContain("light-dark(");
+    expect(darkModern).toContain("--ds-scheme-selected: light-dark(");
+    expect(darkModern).toContain(":root { color-scheme: light; }");
+    expect(darkModern).toContain(
+      '[data-color-scheme="light"] { color-scheme: light only !important; }',
+    );
+    expect(darkModern).toContain(
+      '[data-color-scheme="dark"] { color-scheme: dark only !important; }',
+    );
+
+    const moreModern = extractModernBlock(moreCss);
+    expect(moreModern).toContain("light-dark(");
+    expect(moreModern).toContain("--ds-contrast-focus:");
+    expect(moreModern).toContain(
+      "--ds-color-border-focus: var(--ds-contrast-focus);",
+    );
+    expect(moreModern).toContain(
+      '@scope ([data-brand]:not([data-brand="default"])) to ([data-brand])',
+    );
+    expect(moreModern).toContain(
+      ':scope :is([data-contrast="default"], [data-contrast="more"])',
+    );
+    expect(moreModern).toContain("--ds-color-border-focus: inherit;");
+
+    const defaultBrandModern = extractModernBlock(defaultBrandCss);
+    expect(defaultBrandModern).toContain('[data-brand="default"]');
+    expect(defaultBrandModern).toContain(
+      "--ds-color-background-selected: var(--ds-scheme-selected,",
+    );
+    expect(defaultBrandModern).toContain(
+      "--ds-color-border-focus: var(--ds-contrast-focus,",
+    );
+
+    const editorialModern = extractModernBlock(editorialCss);
+    expect(editorialModern).toContain('[data-brand="editorial"]');
+    expect(editorialModern).toContain("light-dark(");
   });
 
   it("matches the committed public token API snapshot", async () => {

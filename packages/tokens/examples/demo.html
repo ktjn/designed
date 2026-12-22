@@ -3,15 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <title>@ktjn/designed-tokens demo</title>
-    <link rel="stylesheet" href="../dist/css/base.css" />
-    <link rel="stylesheet" href="../dist/css/schemes/dark.css" />
-    <link rel="stylesheet" href="../dist/css/densities/compact.css" />
-    <link rel="stylesheet" href="../dist/css/contrasts/more.css" />
+    <link rel="stylesheet" href="../dist/css/all.css" />
     <style>
       body {
         background: var(--ds-color-background-default);
         color: var(--ds-color-foreground-default);
-        font-family: system-ui, sans-serif;
+        font-family: var(--ds-font-family-base);
         padding: var(--ds-space-control-block) var(--ds-space-control-inline);
       }
       .card {
@@ -36,19 +33,24 @@
       <button type="button">Action</button>
     </div>
     <fieldset>
+      <legend>Brand</legend>
+      <button type="button" onclick="document.documentElement.setAttribute('data-brand', 'default')">Default</button>
+      <button type="button" onclick="document.documentElement.setAttribute('data-brand', 'editorial')">Editorial</button>
+    </fieldset>
+    <fieldset>
       <legend>Color scheme</legend>
-      <button type="button" onclick="document.documentElement.removeAttribute('data-color-scheme')">Light</button>
-      <button type="button" onclick="document.documentElement.setAttribute('data-color-scheme','dark')">Dark</button>
+      <button type="button" onclick="document.documentElement.setAttribute('data-color-scheme', 'light')">Light</button>
+      <button type="button" onclick="document.documentElement.setAttribute('data-color-scheme', 'dark')">Dark</button>
     </fieldset>
     <fieldset>
       <legend>Density</legend>
       <button type="button" onclick="document.documentElement.removeAttribute('data-density')">Default</button>
-      <button type="button" onclick="document.documentElement.setAttribute('data-density','compact')">Compact</button>
+      <button type="button" onclick="document.documentElement.setAttribute('data-density', 'compact')">Compact</button>
     </fieldset>
     <fieldset>
       <legend>Contrast</legend>
-      <button type="button" onclick="document.documentElement.removeAttribute('data-contrast')">Default</button>
-      <button type="button" onclick="document.documentElement.setAttribute('data-contrast','more')">More</button>
+      <button type="button" onclick="document.documentElement.setAttribute('data-contrast', 'default')">Default</button>
+      <button type="button" onclick="document.documentElement.setAttribute('data-contrast', 'more')">More</button>
     </fieldset>
   </body>
 </html>

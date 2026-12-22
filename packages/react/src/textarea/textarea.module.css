@@ -23,10 +23,6 @@
   opacity: 0.8;
 }
 
-.root:hover:not(:disabled) {
-  border-color: var(--ds-color-border-strong);
-}
-
 .root:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 1px;
@@ -39,6 +35,11 @@
   background: var(--ds-color-background-subtle);
 }
 
+.root:hover:not(:disabled) {
+  border-color: var(--ds-color-border-strong);
+}
+
+.root[aria-invalid]:not([aria-invalid="false"]),
 .invalid,
 .invalid:hover:not(:disabled) {
   border-color: var(--ds-color-action-danger-default);

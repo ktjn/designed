@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode, Ref } from "react";
-import { useLayoutEffect } from "react";
+import { useId } from "react";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import styles from "./field.module.css";
 import { useFieldContext } from "./field-context.js";
 
@@ -17,19 +18,20 @@ export function FieldDescription({
   ...rest
 }: FieldDescriptionProps) {
   const field = useFieldContext();
+  const generatedId = useId();
+  const resolvedId = id ?? generatedId;
   const registerDescription = field?.registerDescription;
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!registerDescription) return;
-    registerDescription(true);
-    return () => registerDescription(false);
-  }, [registerDescription]);
+    return registerDescription(resolvedId);
+  }, [registerDescription, resolvedId]);
 
   return (
     <p
       ref={ref}
       data-slot="field-description"
-      id={id ?? field?.descriptionId}
+      id={resolvedId}
       className={
         className ? `${styles.description} ${className}` : styles.description
       }

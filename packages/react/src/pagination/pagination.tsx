@@ -1,5 +1,6 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@ktjn/designed-icons";
 import type { HTMLAttributes, Ref } from "react";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import styles from "./pagination.module.css";
 
@@ -29,8 +30,8 @@ function buildPageRange(
 
   const leftSibling = Math.max(page - siblingCount, 1);
   const rightSibling = Math.min(page + siblingCount, totalPages);
-  const showLeftEllipsis = leftSibling > 2;
-  const showRightEllipsis = rightSibling < totalPages - 1;
+  const showLeftEllipsis = leftSibling > 3;
+  const showRightEllipsis = rightSibling < totalPages - 2;
 
   const items: PageItem[] = [1];
 
@@ -66,24 +67,48 @@ export function Pagination({
   totalPages,
   onPageChange,
   siblingCount = 1,
-  previousLabel = "Previous",
-  nextLabel = "Next",
-  "aria-label": ariaLabel = "Pagination",
+  previousLabel,
+  nextLabel,
+  "aria-label": ariaLabel,
   className,
   ...rest
 }: PaginationProps) {
   const PreviousIcon = useIconOverride("chevronLeft", ChevronLeftIcon);
   const NextIcon = useIconOverride("chevronRight", ChevronRightIcon);
-  const safeTotal = Math.max(1, totalPages);
-  const current = Math.min(Math.max(1, page), safeTotal);
-  const items = buildPageRange(current, safeTotal, siblingCount);
+  const resolvedPreviousLabel = useI18nMessage(
+    "previous",
+    previousLabel,
+    "Previous",
+  );
+  const resolvedNextLabel = useI18nMessage("next", nextLabel, "Next");
+  const resolvedAriaLabel = useI18nMessage(
+    "pagination",
+    ariaLabel,
+    "Pagination",
+  );
+  const computedAriaLabel =
+    ariaLabel !== undefined
+      ? ariaLabel
+      : rest["aria-labelledby"] !== undefined
+        ? undefined
+        : resolvedAriaLabel;
+
+  const safeTotal =
+    Number.isFinite(totalPages) && totalPages >= 1 ? Math.floor(totalPages) : 1;
+  const safePage = Number.isFinite(page) ? Math.floor(page) : 1;
+  const current = Math.min(Math.max(1, safePage), safeTotal);
+  const safeSiblingCount =
+    Number.isFinite(siblingCount) && siblingCount >= 0
+      ? Math.floor(siblingCount)
+      : 1;
+  const items = buildPageRange(current, safeTotal, safeSiblingCount);
   const classes = [styles.root, className].filter(Boolean).join(" ");
 
   return (
     <nav
       ref={ref}
       data-slot="pagination"
-      aria-label={ariaLabel}
+      aria-label={computedAriaLabel}
       className={classes}
       {...rest}
     >
@@ -97,7 +122,7 @@ export function Pagination({
             onClick={() => onPageChange(current - 1)}
           >
             <PreviousIcon aria-hidden />
-            {previousLabel}
+            {resolvedPreviousLabel}
           </button>
         </li>
         {items.map((item) =>
@@ -132,7 +157,7 @@ export function Pagination({
             disabled={current >= safeTotal}
             onClick={() => onPageChange(current + 1)}
           >
-            {nextLabel}
+            {resolvedNextLabel}
             <NextIcon aria-hidden />
           </button>
         </li>

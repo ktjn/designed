@@ -26,7 +26,6 @@
 
 .scrollbar {
   display: flex;
-  justify-content: center;
   background: transparent;
   padding: 2px;
   opacity: 0;
@@ -39,17 +38,29 @@
 }
 
 .scrollbar[data-orientation="vertical"] {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
   inline-size: 0.625rem;
 }
 
 .scrollbar[data-orientation="horizontal"] {
+  align-items: center;
+  justify-content: flex-start;
   block-size: 0.625rem;
 }
 
 .thumb {
-  flex: 1;
   border-radius: 9999px;
   background: var(--ds-color-border-control);
+}
+
+.scrollbar[data-orientation="vertical"] .thumb {
+  inline-size: 100%;
+}
+
+.scrollbar[data-orientation="horizontal"] .thumb {
+  block-size: 100%;
 }
 
 .corner {

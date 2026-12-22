@@ -1,5 +1,7 @@
 import type { HTMLAttributes, ReactNode, Ref } from "react";
-import { useLayoutEffect } from "react";
+import { useId } from "react";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import styles from "./field.module.css";
 import { useFieldContext } from "./field-context.js";
 
@@ -16,14 +18,15 @@ export function FieldError({
   ...rest
 }: FieldErrorProps) {
   const field = useFieldContext();
+  const generatedId = useId();
+  const resolvedId = id ?? generatedId;
   const registerError = field?.registerError;
-  const hasContent = Boolean(children);
+  const hasContent = hasRenderableContent(children);
 
-  useLayoutEffect(() => {
-    if (!registerError) return;
-    registerError(hasContent);
-    return () => registerError(false);
-  }, [registerError, hasContent]);
+  useIsomorphicLayoutEffect(() => {
+    if (!registerError || !hasContent) return;
+    return registerError(resolvedId);
+  }, [registerError, hasContent, resolvedId]);
 
   if (!hasContent) {
     return null;
@@ -32,7 +35,7 @@ export function FieldError({
     <p
       ref={ref}
       data-slot="field-error"
-      id={id ?? field?.errorId}
+      id={resolvedId}
       role="alert"
       className={className ? `${styles.error} ${className}` : styles.error}
       {...rest}

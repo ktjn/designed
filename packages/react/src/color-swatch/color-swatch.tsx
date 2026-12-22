@@ -1,4 +1,4 @@
-import type { HTMLAttributes, Ref } from "react";
+import type { CSSProperties, HTMLAttributes, Ref } from "react";
 import styles from "./color-swatch.module.css";
 
 export type ColorSwatchSize = "small" | "medium" | "large";
@@ -22,6 +22,10 @@ export function ColorSwatch({
   const classes = [styles.root, styles[size], className]
     .filter(Boolean)
     .join(" ");
+  const mergedStyle = {
+    ...style,
+    "--color-swatch-value": value,
+  } as CSSProperties;
 
   return (
     <span
@@ -30,7 +34,7 @@ export function ColorSwatch({
       role="img"
       aria-label={label ?? value}
       className={classes}
-      style={{ ...style, "--color-swatch-value": value } as never}
+      style={mergedStyle}
       {...rest}
     />
   );

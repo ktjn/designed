@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { ContextualHelp, type ContextualHelpVariant } from "./contextual-help";
 
 describe("ContextualHelp", () => {
@@ -126,5 +127,21 @@ describe("ContextualHelp", () => {
     );
 
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("uses I18nProvider messages for help and information trigger labels", () => {
+    render(
+      <I18nProvider messages={{ help: "Hilfe", information: "Informationen" }}>
+        <ContextualHelp variant="info" heading="Info">
+          Body
+        </ContextualHelp>
+        <ContextualHelp variant="help" heading="Help">
+          Body
+        </ContextualHelp>
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Informationen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hilfe" })).toBeTruthy();
   });
 });
