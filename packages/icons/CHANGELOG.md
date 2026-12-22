@@ -1,4 +1,4 @@
-# @ktjn/design-icons
+# @ktjn/designed-icons
 
 ## 0.4.0
 

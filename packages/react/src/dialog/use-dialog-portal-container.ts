@@ -2,47 +2,56 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
-  useLayoutEffect,
+  useRef,
   useState,
 } from "react";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 
-const THEME_ATTRIBUTES = [
+const SCOPE_ATTRIBUTES = [
   "data-brand",
   "data-color-scheme",
   "data-density",
   "data-contrast",
+  "dir",
 ] as const;
 
-type ThemeAttr = (typeof THEME_ATTRIBUTES)[number];
-type ResolvedThemeAttrs = Partial<Record<ThemeAttr, string>>;
+type ScopeAttr = (typeof SCOPE_ATTRIBUTES)[number];
+type ResolvedScopeAttrs = Partial<Record<ScopeAttr, string>>;
 
 interface SharedHostEntry {
   host: HTMLDivElement;
   count: number;
 }
 
-const sharedHosts = new Map<HTMLElement, SharedHostEntry>();
+export interface PortalActivityEventDetails {
+  isCanceled?: boolean;
+}
 
-const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+const sharedHosts = new Map<HTMLElement, SharedHostEntry>();
 
 export const PortalActivityContext = createContext<boolean | undefined>(
   undefined,
 );
 
 export function usePortalActivity(open?: boolean, defaultOpen?: boolean) {
+  const isControlled = open !== undefined;
   const [mounted, setMounted] = useState(Boolean(open ?? defaultOpen));
   if (open && !mounted) {
     setMounted(true);
   }
   const active = Boolean(open) || mounted;
 
-  const onOpenChange = useCallback((next: boolean) => {
-    if (next) {
-      setMounted(true);
-    }
-  }, []);
+  const onOpenChange = useCallback(
+    (next: boolean, eventDetails?: PortalActivityEventDetails) => {
+      if (isControlled) {
+        return;
+      }
+      if (next && !eventDetails?.isCanceled) {
+        setMounted(true);
+      }
+    },
+    [isControlled],
+  );
 
   const onOpenChangeComplete = useCallback((next: boolean) => {
     if (!next) {
@@ -53,21 +62,23 @@ export function usePortalActivity(open?: boolean, defaultOpen?: boolean) {
   return { active, onOpenChange, onOpenChangeComplete };
 }
 
-function collectResolvedTheme(node: HTMLElement): {
-  attrs: ResolvedThemeAttrs;
+function collectResolvedScope(node: HTMLElement): {
+  attrs: ResolvedScopeAttrs;
   nearestNestedScope: HTMLElement | null;
   ancestors: HTMLElement[];
 } {
-  const attrs: ResolvedThemeAttrs = {};
+  const attrs: ResolvedScopeAttrs = {};
   const ancestors: HTMLElement[] = [];
   let nearestNestedScope: HTMLElement | null = null;
+  const ownerDocument = node.ownerDocument;
 
   let current: HTMLElement | null = node.parentElement;
   while (current) {
     ancestors.push(current);
     const isRoot =
-      current === document.documentElement || current === document.body;
-    for (const attr of THEME_ATTRIBUTES) {
+      current === ownerDocument.documentElement ||
+      current === ownerDocument.body;
+    for (const attr of SCOPE_ATTRIBUTES) {
       if (attrs[attr] === undefined && current.hasAttribute(attr)) {
         const value = current.getAttribute(attr);
         if (value !== null) {
@@ -84,8 +95,8 @@ function collectResolvedTheme(node: HTMLElement): {
   return { attrs, nearestNestedScope, ancestors };
 }
 
-function applyThemeAttrs(host: HTMLElement, attrs: ResolvedThemeAttrs) {
-  for (const attr of THEME_ATTRIBUTES) {
+function applyScopeAttrs(host: HTMLElement, attrs: ResolvedScopeAttrs) {
+  for (const attr of SCOPE_ATTRIBUTES) {
     const value = attrs[attr];
     if (value !== undefined) {
       host.setAttribute(attr, value);
@@ -97,22 +108,23 @@ function applyThemeAttrs(host: HTMLElement, attrs: ResolvedThemeAttrs) {
 
 function acquireSharedHost(
   scope: HTMLElement,
-  attrs: ResolvedThemeAttrs,
+  attrs: ResolvedScopeAttrs,
 ): HTMLDivElement {
+  const ownerDocument = scope.ownerDocument;
   const existing = sharedHosts.get(scope);
   if (existing) {
     existing.count += 1;
-    applyThemeAttrs(existing.host, attrs);
+    applyScopeAttrs(existing.host, attrs);
     if (!existing.host.isConnected) {
-      document.body.appendChild(existing.host);
+      ownerDocument.body.appendChild(existing.host);
     }
     return existing.host;
   }
 
-  const host = document.createElement("div");
+  const host = ownerDocument.createElement("div");
   host.setAttribute("data-slot", "portal-theme-scope");
-  applyThemeAttrs(host, attrs);
-  document.body.appendChild(host);
+  applyScopeAttrs(host, attrs);
+  ownerDocument.body.appendChild(host);
   sharedHosts.set(scope, { host, count: 1 });
   return host;
 }
@@ -137,43 +149,74 @@ export function useDialogPortalContainer(enabled?: boolean) {
     ready: boolean;
     host: HTMLElement | undefined;
   }>({ ready: false, host: undefined });
+  const pendingReleasesRef = useRef<HTMLElement[]>([]);
 
   const scopeRef = useCallback((node: HTMLSpanElement | null) => {
     setScopeNode(node);
   }, []);
 
   useIsomorphicLayoutEffect(() => {
+    if (pendingReleasesRef.current.length === 0) {
+      return;
+    }
+    const pending = pendingReleasesRef.current;
+    pendingReleasesRef.current = [];
+    for (const scope of pending) {
+      releaseSharedHost(scope);
+    }
+  }, [resolvedState]);
+
+  useIsomorphicLayoutEffect(() => {
     if (!isEnabled || !scopeNode || typeof document === "undefined") {
-      setResolvedState({ ready: false, host: undefined });
+      setResolvedState((prev) =>
+        !prev.ready && prev.host === undefined
+          ? prev
+          : { ready: false, host: undefined },
+      );
       return;
     }
 
     let activeScope: HTMLElement | null = null;
+    let hasSynced = false;
 
     const sync = () => {
-      const resolved = collectResolvedTheme(scopeNode);
+      const resolved = collectResolvedScope(scopeNode);
       if (resolved.nearestNestedScope === activeScope) {
         if (activeScope) {
           const entry = sharedHosts.get(activeScope);
           if (entry) {
-            applyThemeAttrs(entry.host, resolved.attrs);
+            applyScopeAttrs(entry.host, resolved.attrs);
           }
-        } else {
-          setResolvedState({ ready: true, host: undefined });
+        } else if (!hasSynced) {
+          setResolvedState((prev) =>
+            prev.ready && prev.host === undefined
+              ? prev
+              : { ready: true, host: undefined },
+          );
         }
+        hasSynced = true;
         return resolved.ancestors;
       }
 
       if (activeScope) {
-        releaseSharedHost(activeScope);
+        pendingReleasesRef.current.push(activeScope);
       }
 
       activeScope = resolved.nearestNestedScope;
+      hasSynced = true;
       if (activeScope) {
-        const host = acquireSharedHost(activeScope, resolved.attrs);
-        setResolvedState({ ready: true, host });
+        const nextHost = acquireSharedHost(activeScope, resolved.attrs);
+        setResolvedState((prev) =>
+          prev.ready && prev.host === nextHost
+            ? prev
+            : { ready: true, host: nextHost },
+        );
       } else {
-        setResolvedState({ ready: true, host: undefined });
+        setResolvedState((prev) =>
+          prev.ready && prev.host === undefined
+            ? prev
+            : { ready: true, host: undefined },
+        );
       }
       return resolved.ancestors;
     };
@@ -186,17 +229,28 @@ export function useDialogPortalContainer(enabled?: boolean) {
     for (const target of ancestors) {
       observer.observe(target, {
         attributes: true,
-        attributeFilter: [...THEME_ATTRIBUTES],
+        attributeFilter: [...SCOPE_ATTRIBUTES],
       });
     }
 
     return () => {
       observer.disconnect();
+      if (pendingReleasesRef.current.length > 0) {
+        const pending = pendingReleasesRef.current;
+        pendingReleasesRef.current = [];
+        for (const scope of pending) {
+          releaseSharedHost(scope);
+        }
+      }
       if (activeScope) {
         releaseSharedHost(activeScope);
         activeScope = null;
       }
-      setResolvedState({ ready: false, host: undefined });
+      setResolvedState((prev) =>
+        !prev.ready && prev.host === undefined
+          ? prev
+          : { ready: false, host: undefined },
+      );
     };
   }, [isEnabled, scopeNode]);
 

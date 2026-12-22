@@ -33,14 +33,14 @@ function AlertDialogRoot({
   return (
     <PortalActivityContext.Provider value={activity.active}>
       <BaseAlertDialog.Root
+        {...rest}
         open={open}
         defaultOpen={defaultOpen}
         onOpenChange={(next, eventDetails) => {
-          activity.onOpenChange(next);
           onOpenChange?.(next, eventDetails);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
-        {...rest}
       />
     </PortalActivityContext.Provider>
   );
@@ -50,6 +50,7 @@ export interface AlertDialogTriggerProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
   render?: ReactElement;
+  nativeButton?: boolean;
   children?: ReactNode;
 }
 
@@ -145,6 +146,7 @@ export interface AlertDialogCloseProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
   render?: ReactElement;
+  nativeButton?: boolean;
   children?: ReactNode;
 }
 

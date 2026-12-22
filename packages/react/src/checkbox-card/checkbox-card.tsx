@@ -11,6 +11,11 @@ export interface CheckboxCardProps
   defaultChecked?: CheckboxProps["defaultChecked"];
   onCheckedChange?: CheckboxProps["onCheckedChange"];
   disabled?: boolean;
+  required?: boolean;
+  readOnly?: boolean;
+  indeterminate?: boolean;
+  size?: CheckboxProps["size"];
+  invalid?: boolean;
   name?: string;
   value?: string;
   children?: ReactNode;
@@ -23,10 +28,17 @@ export function CheckboxCard({
   defaultChecked,
   onCheckedChange,
   disabled,
+  required,
+  readOnly,
+  indeterminate,
+  size,
+  invalid,
   name,
   value,
   className,
   children,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
   ...rest
 }: CheckboxCardProps) {
   const classes = [styles.card, className].filter(Boolean).join(" ");
@@ -38,6 +50,13 @@ export function CheckboxCard({
         defaultChecked={defaultChecked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
+        required={required}
+        readOnly={readOnly}
+        indeterminate={indeterminate}
+        size={size}
+        invalid={invalid}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         name={name}
         value={value}
         className={styles.checkbox}

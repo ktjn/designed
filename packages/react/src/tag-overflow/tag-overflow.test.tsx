@@ -118,11 +118,14 @@ describe("TagOverflow", () => {
   it("supports max={0} and negative max by collapsing all items into the overflow trigger", () => {
     const { rerender } = render(<TagOverflow items={items} max={0} />);
     expect(screen.queryByText("Alpha")).toBeNull();
-    expect(screen.getByRole("button", { name: "+3" })).toBeTruthy();
+    const trigger = screen.getByRole("button", { name: "3 more items" });
+    expect(trigger.textContent).toBe("+3");
 
     rerender(<TagOverflow items={items} max={-5} />);
     expect(screen.queryByText("Alpha")).toBeNull();
-    expect(screen.getByRole("button", { name: "+3" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "3 more items" }).textContent).toBe(
+      "+3",
+    );
   });
 
   it("supports custom overflowLabel, overflowAriaLabel, and renderItem", () => {
@@ -136,9 +139,40 @@ describe("TagOverflow", () => {
         renderItem={(item) => <strong>{item.label}</strong>}
       />,
     );
-    expect(screen.getByText("2 more")).toBeTruthy();
+    const trigger = screen.getByRole("button", { name: "Show 2 hidden" });
+    expect(trigger.textContent).toBe("2 more");
     expect(screen.getByText("Alpha").tagName).toBe("STRONG");
     expect(overflowAriaLabel).toHaveBeenCalledWith(2);
+  });
+
+  it("falls back to auto-measurement when max is NaN and avoids remeasuring on inline renderItem identity change", () => {
+    let measureCalls = 0;
+    setupLayoutMocks({
+      getContainerWidth: () => 150,
+      getItemWidth: () => {
+        measureCalls += 1;
+        return 50;
+      },
+    });
+
+    const { rerender } = render(
+      <TagOverflow
+        items={items}
+        max={Number.NaN}
+        renderItem={(item) => <span>{item.label}</span>}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "1 more item" })).toBeTruthy();
+    const initialCalls = measureCalls;
+
+    rerender(
+      <TagOverflow
+        items={items}
+        max={Number.NaN}
+        renderItem={(item) => <span>{item.label}</span>}
+      />,
+    );
+    expect(measureCalls).toBe(initialCalls);
   });
 
   it("forwards ref and className to the root element", () => {
@@ -159,7 +193,9 @@ describe("TagOverflow", () => {
     expect(screen.getAllByText("Alpha")).toHaveLength(1);
     expect(screen.getAllByText("Bravo")).toHaveLength(1);
     expect(screen.queryByText("Charlie")).toBeNull();
-    expect(screen.getByRole("button", { name: "+1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1 more item" }).textContent).toBe(
+      "+1",
+    );
     expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
 
     containerWidth = 200;
@@ -173,7 +209,9 @@ describe("TagOverflow", () => {
     triggerResize();
     expect(screen.getAllByText("Alpha")).toHaveLength(1);
     expect(screen.queryByText("Bravo")).toBeNull();
-    expect(screen.getByRole("button", { name: "+2" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "2 more items" }).textContent,
+    ).toBe("+2");
   });
 
   it("collapses to 0 visible items when even the first item plus trigger exceeds content-box width", () => {
@@ -189,7 +227,9 @@ describe("TagOverflow", () => {
     expect(screen.queryByText("Alpha")).toBeNull();
     expect(screen.queryByText("Bravo")).toBeNull();
     expect(screen.queryByText("Charlie")).toBeNull();
-    expect(screen.getByRole("button", { name: "+3" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "3 more items" }).textContent,
+    ).toBe("+3");
   });
 
   it("remeasures when items update after initial measurement", () => {
@@ -201,7 +241,7 @@ describe("TagOverflow", () => {
     const { rerender } = render(<TagOverflow items={items} />);
     expect(screen.getByText("Alpha")).toBeTruthy();
     expect(screen.getByText("Bravo")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "+1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1 more item" })).toBeTruthy();
 
     rerender(
       <TagOverflow
@@ -213,7 +253,7 @@ describe("TagOverflow", () => {
       />,
     );
     expect(screen.queryByText("Extra Long Label")).toBeNull();
-    expect(screen.getByRole("button", { name: "+3" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "3 more items" })).toBeTruthy();
   });
 
   it("measures after container transitions from 0 width to non-zero width", () => {
@@ -232,7 +272,7 @@ describe("TagOverflow", () => {
     triggerResize();
     expect(screen.getByText("Alpha")).toBeTruthy();
     expect(screen.queryByText("Bravo")).toBeNull();
-    expect(screen.getByRole("button", { name: "+2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "2 more items" })).toBeTruthy();
   });
 
   it("has no automatically detectable accessibility violations", async () => {

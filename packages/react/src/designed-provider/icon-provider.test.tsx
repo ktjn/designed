@@ -63,4 +63,15 @@ describe("useIconOverride", () => {
     expect(screen.getAllByTestId("override-icon")).toHaveLength(1);
     expect(screen.getAllByTestId("outer-override-icon")).toHaveLength(1);
   });
+
+  it("preserves inherited parent icon overrides when a nested provider sets a key to undefined", () => {
+    render(
+      <IconProvider overrides={{ close: OuterOverrideIcon }}>
+        <IconProvider overrides={{ close: undefined }}>
+          <CloseConsumer />
+        </IconProvider>
+      </IconProvider>,
+    );
+    expect(screen.getByTestId("outer-override-icon")).toBeTruthy();
+  });
 });

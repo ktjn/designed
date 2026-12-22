@@ -9,7 +9,13 @@ import {
   useState,
 } from "react";
 import { ColorSwatch } from "../color-swatch/color-swatch.js";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import {
   Popover,
   type PopoverAlign,
@@ -63,13 +69,30 @@ export function ColorPicker({
   collisionPadding,
   className,
   "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
   "aria-label": ariaLabel,
   ...rest
 }: ColorPickerProps) {
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const resolvedId = useFieldControlId(id);
   const resolvedInvalid = invalid ?? field?.invalid ?? false;
-  const resolvedDisabled = disabled ?? field?.disabled ?? false;
+  const resolvedDisabled = disabled ?? field?.disabled ?? fieldsetDisabled;
+  const colorPickerLabel = useI18nMessage(
+    "colorPicker",
+    ariaLabel ?? label,
+    "Color picker",
+  );
+  const presetColorsLabel = useI18nMessage(
+    "presetColors",
+    undefined,
+    "Preset colors",
+  );
+  const colorValueLabel = useI18nMessage(
+    "colorValue",
+    undefined,
+    "Color value",
+  );
 
   const presetsRootRef = useRef<HTMLDivElement | null>(null);
   const inputId = useId();
@@ -148,20 +171,20 @@ export function ColorPicker({
       targetButton.focus();
       if (targetValue !== undefined) {
         commitValue(targetValue);
-        setInputValue(targetValue);
+        setInputValue(isControlled ? resolvedValue : targetValue);
         setInputInvalid(false);
       }
     },
-    [commitValue, presets],
+    [commitValue, isControlled, presets, resolvedValue],
   );
 
   const handlePresetClick = useCallback(
     (preset: string) => {
       commitValue(preset);
-      setInputValue(preset);
+      setInputValue(isControlled ? resolvedValue : preset);
       setInputInvalid(false);
     },
-    [commitValue],
+    [commitValue, isControlled, resolvedValue],
   );
 
   const commitInputValue = useCallback(() => {
@@ -171,30 +194,42 @@ export function ColorPicker({
     }
     const normalized = normalizeToHex(inputValue) ?? inputValue;
     setInputInvalid(false);
-    setInputValue(normalized);
+    setInputValue(isControlled ? resolvedValue : normalized);
     commitValue(normalized);
-  }, [commitValue, inputValue]);
+  }, [commitValue, inputValue, isControlled, resolvedValue]);
 
-  const resolvedAriaDescribedBy = ariaDescribedBy ?? field?.describedBy;
+  const resolvedAriaDescribedBy = mergeAriaDescribedBy(
+    ariaDescribedBy,
+    field?.describedBy,
+  );
+  const resolvedAriaInvalid =
+    ariaInvalid ?? (resolvedInvalid ? true : undefined);
   const contentClasses = [styles.content, className].filter(Boolean).join(" ");
+  const normalizedResolvedValue =
+    normalizeToHex(resolvedValue) ?? resolvedValue.trim().toLowerCase();
+  const normalizedPresets = presets?.map(
+    (preset) => normalizeToHex(preset) ?? preset.trim().toLowerCase(),
+  );
+  const hasMatchingPreset = Boolean(
+    normalizedPresets?.includes(normalizedResolvedValue),
+  );
 
   return (
     <Popover>
       <Popover.Trigger
-        render={
-          <button
-            type="button"
-            disabled={resolvedDisabled}
-            className={styles.trigger}
-          />
-        }
+        id={resolvedId}
+        data-slot="color-picker-trigger"
+        disabled={resolvedDisabled}
+        aria-invalid={resolvedAriaInvalid}
+        aria-describedby={resolvedAriaDescribedBy}
+        render={<button type="button" className={styles.trigger} />}
       >
         <ColorSwatch value={resolvedValue} label={label} />
       </Popover.Trigger>
       <Popover.Content
         ref={ref}
         data-slot="color-picker-content"
-        aria-label={ariaLabel ?? label ?? "Color picker"}
+        aria-label={colorPickerLabel}
         side={side}
         sideOffset={sideOffset}
         align={align}
@@ -207,14 +242,14 @@ export function ColorPicker({
           <div
             ref={presetsRootRef}
             role="radiogroup"
-            aria-label="Preset colors"
+            aria-label={presetColorsLabel}
             data-slot="color-picker-presets"
             className={styles.presets}
           >
             {presets.map((preset, index) => {
-              const isSelected = preset === resolvedValue;
-              const isTabStop =
-                isSelected || (!presets.includes(resolvedValue) && index === 0);
+              const isSelected =
+                normalizedPresets?.[index] === normalizedResolvedValue;
+              const isTabStop = isSelected || (!hasMatchingPreset && index === 0);
               return (
                 // biome-ignore lint/a11y/useSemanticElements: color-picker preset grid intentionally renders a button with role="radio" inside role="radiogroup", matching SegmentedControl's pattern.
                 <button
@@ -222,6 +257,7 @@ export function ColorPicker({
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
+                  disabled={resolvedDisabled}
                   data-slot="color-picker-preset"
                   tabIndex={isTabStop ? 0 : -1}
                   className={styles.preset}
@@ -235,14 +271,16 @@ export function ColorPicker({
           </div>
         ) : null}
         <input
-          id={resolvedId ?? inputId}
+          id={inputId}
           type="text"
           data-slot="color-picker-input"
           className={styles.input}
           value={inputValue}
           disabled={resolvedDisabled}
-          aria-label={field ? undefined : "Color value"}
-          aria-invalid={inputInvalid || resolvedInvalid || undefined}
+          aria-label={colorValueLabel}
+          aria-invalid={
+            inputInvalid ? true : resolvedAriaInvalid
+          }
           aria-describedby={resolvedAriaDescribedBy}
           onChange={(event) => {
             setInputValue(event.target.value);

@@ -1,0 +1,3 @@
+.root .trigger {
+  padding-inline: calc(var(--ds-space-control-inline) * 0.5);
+}

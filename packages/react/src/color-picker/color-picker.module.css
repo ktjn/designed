@@ -10,10 +10,6 @@
   cursor: pointer;
 }
 
-.trigger:hover:not(:disabled) {
-  border-color: var(--ds-color-border-strong);
-}
-
 .trigger:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 2px;
@@ -22,6 +18,14 @@
 .trigger:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.trigger:hover:not(:disabled) {
+  border-color: var(--ds-color-border-strong);
+}
+
+.trigger[aria-invalid]:not([aria-invalid="false"]) {
+  border-color: var(--ds-color-action-danger-default);
 }
 
 .content {
@@ -47,12 +51,23 @@
   justify-content: center;
   padding: 0;
   border: none;
+  border-radius: var(--ds-radius-control);
   background: transparent;
   cursor: pointer;
 }
 
 .preset:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
+  outline-offset: 2px;
+}
+
+.preset:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.preset[aria-checked="true"] {
+  outline: 2px solid var(--ds-color-action-primary-default);
   outline-offset: 2px;
 }
 
@@ -76,7 +91,7 @@
   border-color: var(--ds-color-border-focus);
 }
 
-.input[aria-invalid="true"] {
+.input[aria-invalid]:not([aria-invalid="false"]) {
   border-color: var(--ds-color-action-danger-default);
 }
 
@@ -85,6 +100,11 @@
   .content,
   .input {
     border: 1px solid CanvasText;
+  }
+
+  .preset[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 
   .trigger:focus-visible,

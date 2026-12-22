@@ -26,7 +26,7 @@ function TabsRoot({ onValueChange, className, ...rest }: TabsRootProps) {
   return (
     <BaseTabs.Root
       data-slot="tabs"
-      className={className}
+      className={className ? `${styles.root} ${className}` : styles.root}
       onValueChange={(value, eventDetails) =>
         onValueChange?.(value, eventDetails)
       }

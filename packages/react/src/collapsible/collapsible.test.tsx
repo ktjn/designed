@@ -35,4 +35,19 @@ describe("Collapsible", () => {
     expect(screen.getByText("Added keyboard navigation.")).toBeTruthy();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it("omits default trigger styles when a custom render element is supplied", () => {
+    render(
+      <Collapsible>
+        <Collapsible.Trigger
+          render={<button type="button" className="custom-trigger">Toggle</button>}
+        />
+        <Collapsible.Panel>Body</Collapsible.Panel>
+      </Collapsible>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "Toggle" });
+    expect(trigger.className).toBe("custom-trigger");
+    expect(trigger.querySelector("svg")).toBeNull();
+  });
 });

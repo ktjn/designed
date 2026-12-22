@@ -1,5 +1,10 @@
 import { ToggleGroup as BaseToggleGroup } from "@base-ui/react/toggle-group";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import { Toggle } from "../toggle/toggle.js";
 import styles from "./toggle-group.module.css";
 
@@ -27,9 +32,15 @@ function ToggleGroupRoot({
   orientation = "horizontal",
   loopFocus = true,
   className,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
   children,
   ...rest
 }: ToggleGroupProps) {
+  const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
+  const resolvedDisabled = disabled ?? field?.disabled ?? fieldsetDisabled;
   const classes = [styles.root, className].filter(Boolean).join(" ");
 
   return (
@@ -39,9 +50,15 @@ function ToggleGroupRoot({
       defaultValue={defaultValue}
       onValueChange={onValueChange ? (next) => onValueChange(next) : undefined}
       multiple={multiple}
-      disabled={disabled}
+      disabled={resolvedDisabled}
       orientation={orientation}
       loopFocus={loopFocus}
+      aria-labelledby={ariaLabelledBy ?? field?.labelId}
+      aria-describedby={mergeAriaDescribedBy(
+        ariaDescribedBy,
+        field?.describedBy,
+      )}
+      aria-invalid={ariaInvalid ?? (field?.invalid || undefined)}
       className={classes}
       {...rest}
     >

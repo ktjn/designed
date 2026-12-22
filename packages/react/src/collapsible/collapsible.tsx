@@ -44,19 +44,32 @@ export interface CollapsibleTriggerProps
 }
 
 function CollapsibleTrigger({
+  render,
   className,
   children,
   ...rest
 }: CollapsibleTriggerProps) {
   const Icon = useIconOverride("chevronDown", ChevronDownIcon);
+  const classes = render
+    ? className
+    : className
+      ? `${styles.trigger} ${className}`
+      : styles.trigger;
   return (
     <BaseCollapsible.Trigger
       data-slot="collapsible-trigger"
-      className={className ? `${styles.trigger} ${className}` : styles.trigger}
+      render={render}
+      className={classes}
       {...rest}
     >
-      <span>{children}</span>
-      <Icon aria-hidden className={styles.icon} />
+      {render ? (
+        children
+      ) : (
+        <>
+          <span>{children}</span>
+          <Icon aria-hidden className={styles.icon} />
+        </>
+      )}
     </BaseCollapsible.Trigger>
   );
 }

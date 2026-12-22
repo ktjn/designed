@@ -6,7 +6,17 @@ import { Avatar } from "./avatar";
 describe("Avatar", () => {
   it("renders fallback initials when no image has loaded", () => {
     render(<Avatar alt="Ada Lovelace" fallback="AL" />);
-    expect(screen.getByText("AL")).toBeTruthy();
+    const fallback = screen.getByRole("img", { name: "Ada Lovelace" });
+    expect(fallback.textContent).toBe("AL");
+    expect(fallback.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("hides fallback from assistive technology when alt is empty", () => {
+    const { container } = render(<Avatar alt="" fallback="DE" />);
+    const fallback = container.querySelector('[data-slot="avatar-fallback"]');
+    expect(fallback?.getAttribute("aria-hidden")).toBe("true");
+    expect(fallback?.hasAttribute("role")).toBe(false);
+    expect(fallback?.hasAttribute("aria-label")).toBe(false);
   });
 
   it("supports small, medium, and large sizes", () => {

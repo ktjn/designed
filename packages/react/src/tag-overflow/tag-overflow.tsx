@@ -1,6 +1,8 @@
 import type { HTMLAttributes, ReactNode, Ref } from "react";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Popover } from "../popover/popover.js";
+import { useMergedRefs } from "../shared/merge-refs.js";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import { Tag } from "../tag/tag.js";
 import styles from "./tag-overflow.module.css";
 
@@ -26,7 +28,6 @@ interface MeasuredMetrics {
 
 interface MeasurementSnapshot {
   items: readonly TagOverflowItem[];
-  renderItem: (item: TagOverflowItem) => ReactNode;
   probeText: string;
 }
 
@@ -119,8 +120,10 @@ export function TagOverflow({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const overflowProbeRef = useRef<HTMLSpanElement | null>(null);
   const metricsRef = useRef<MeasuredMetrics | null>(null);
+  const assignContainerRef = useMergedRefs(containerRef, ref);
 
-  const needsAutoMeasure = max === undefined && items.length > 0;
+  const hasMax = max !== undefined && Number.isFinite(max);
+  const needsAutoMeasure = !hasMax && items.length > 0;
   const probeText = needsAutoMeasure ? overflowLabel(items.length) : "";
 
   const [measuredSnapshot, setMeasuredSnapshot] =
@@ -130,32 +133,10 @@ export function TagOverflow({
   const isMeasuring =
     needsAutoMeasure &&
     (measuredSnapshot === null ||
-      measuredSnapshot.renderItem !== renderItem ||
       measuredSnapshot.probeText !== probeText ||
       !areItemsEqual(measuredSnapshot.items, items));
 
-  const assignContainerRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      containerRef.current = node;
-      if (typeof ref === "function") {
-        const cleanup = ref(node);
-        if (typeof cleanup === "function") {
-          return () => {
-            containerRef.current = null;
-            cleanup();
-          };
-        }
-        return undefined;
-      }
-      if (ref) {
-        ref.current = node;
-      }
-      return undefined;
-    },
-    [ref],
-  );
-
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!needsAutoMeasure) {
       metricsRef.current = null;
       if (measuredSnapshot !== null) {
@@ -192,17 +173,10 @@ export function TagOverflow({
       metricsRef.current = null;
       setAutoVisibleCount(items.length);
     }
-    setMeasuredSnapshot({ items, renderItem, probeText });
-  }, [
-    isMeasuring,
-    items,
-    measuredSnapshot,
-    needsAutoMeasure,
-    probeText,
-    renderItem,
-  ]);
+    setMeasuredSnapshot({ items, probeText });
+  }, [isMeasuring, items, measuredSnapshot, needsAutoMeasure, probeText]);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!needsAutoMeasure) return;
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
@@ -229,30 +203,32 @@ export function TagOverflow({
     return () => observer.disconnect();
   }, [needsAutoMeasure]);
 
-  const visibleCount =
-    max !== undefined
-      ? Math.max(0, max)
-      : isMeasuring
-        ? items.length
-        : Math.min(autoVisibleCount, items.length);
+  const safeMax = hasMax ? Math.max(0, Math.floor(max)) : 0;
 
-  const visibleCountForPopover =
-    max !== undefined
-      ? Math.max(0, max)
-      : measuredSnapshot === null
-        ? items.length
-        : autoVisibleCount;
+  const visibleCount = hasMax
+    ? safeMax
+    : isMeasuring
+      ? items.length
+      : Math.min(autoVisibleCount, items.length);
+
+  const visibleCountForPopover = hasMax
+    ? safeMax
+    : measuredSnapshot === null
+      ? items.length
+      : autoVisibleCount;
 
   const visibleItems = items.slice(0, visibleCount);
-  const overflowItems = items.slice(
-    Math.min(visibleCountForPopover, items.length),
-  );
+  const overflowItems = isMeasuring
+    ? []
+    : items.slice(Math.min(visibleCountForPopover, items.length));
   const overflowText =
     overflowItems.length > 0
       ? overflowItems.length === items.length && probeText !== ""
         ? probeText
         : overflowLabel(overflowItems.length)
       : "";
+  const resolvedOverflowAriaLabel =
+    overflowItems.length > 0 ? overflowAriaLabel(overflowItems.length) : "";
 
   const classes = [styles.root, className].filter(Boolean).join(" ");
 
@@ -281,16 +257,17 @@ export function TagOverflow({
           {probeText}
         </span>
       ) : null}
-      {overflowItems.length > 0 ? (
+      {!isMeasuring && overflowItems.length > 0 ? (
         <Popover>
           <Popover.Trigger
             render={<button type="button" />}
             data-slot="tag-overflow-trigger"
+            aria-label={resolvedOverflowAriaLabel}
             className={styles.overflow}
           >
             {overflowText}
           </Popover.Trigger>
-          <Popover.Content aria-label={overflowAriaLabel(overflowItems.length)}>
+          <Popover.Content aria-label={resolvedOverflowAriaLabel}>
             <div
               data-slot="tag-overflow-popover-list"
               className={styles.popoverList}

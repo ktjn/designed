@@ -1,5 +1,10 @@
 import type { Ref, TextareaHTMLAttributes } from "react";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import styles from "./textarea.module.css";
 
 export type TextareaSize = "small" | "medium" | "large";
@@ -23,9 +28,10 @@ export function Textarea({
   ...rest
 }: TextareaProps) {
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const resolvedId = useFieldControlId(id);
   const resolvedInvalid = invalid ?? field?.invalid ?? false;
-  const resolvedDisabled = disabled ?? field?.disabled ?? false;
+  const resolvedDisabled = disabled ?? field?.disabled ?? fieldsetDisabled;
   const classes = [
     styles.root,
     styles[size],
@@ -41,7 +47,10 @@ export function Textarea({
       data-slot="textarea"
       id={resolvedId}
       disabled={resolvedDisabled}
-      aria-describedby={ariaDescribedBy ?? field?.describedBy}
+      aria-describedby={mergeAriaDescribedBy(
+        ariaDescribedBy,
+        field?.describedBy,
+      )}
       aria-invalid={ariaInvalid ?? (resolvedInvalid || undefined)}
       className={classes}
       {...rest}

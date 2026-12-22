@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
 import { ContextMenu } from "./context-menu.js";
@@ -57,5 +57,45 @@ describe("ContextMenu", () => {
     expect(screen.getByTestId("ctx-trigger").getAttribute("data-slot")).toBe(
       "context-menu-trigger",
     );
+  });
+
+  it("omits default trigger styles when a custom render element is supplied", () => {
+    render(
+      <ContextMenu>
+        <ContextMenu.Trigger
+          render={<section className="custom-zone">Zone</section>}
+        />
+        <ContextMenu.Content>
+          <ContextMenu.Item>Copy</ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu>,
+    );
+
+    expect(screen.getByText("Zone").className).toBe("custom-zone");
+  });
+
+  it("does not leak a portal scope host when open is canceled via eventDetails.cancel()", () => {
+    render(
+      <div data-brand="editorial">
+        <ContextMenu
+          onOpenChange={(next, eventDetails) => {
+            if (next) {
+              eventDetails?.cancel();
+            }
+          }}
+        >
+          <ContextMenu.Trigger>Right-click area</ContextMenu.Trigger>
+          <ContextMenu.Content>
+            <ContextMenu.Item>Copy</ContextMenu.Item>
+          </ContextMenu.Content>
+        </ContextMenu>
+      </div>,
+    );
+
+    fireEvent.contextMenu(screen.getByText("Right-click area"));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(
+      document.body.querySelector('[data-slot="portal-theme-scope"]'),
+    ).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NavigationMenu } from "./navigation-menu";
 
@@ -25,5 +25,33 @@ describe("NavigationMenu", () => {
     expect(screen.getByRole("button", { name: "Products" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "About" })).toBeTruthy();
     expect(screen.queryByText("Product links")).toBeNull();
+  });
+
+  it("does not leak a portal scope host when open is canceled via eventDetails.cancel()", () => {
+    render(
+      <div data-brand="editorial">
+        <NavigationMenu
+          onValueChange={(next, eventDetails) => {
+            if (next != null) {
+              eventDetails?.cancel();
+            }
+          }}
+        >
+          <NavigationMenu.List>
+            <NavigationMenu.Item value="products">
+              <NavigationMenu.Trigger>Products</NavigationMenu.Trigger>
+              <NavigationMenu.Content>Product links</NavigationMenu.Content>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+          <NavigationMenu.Viewport />
+        </NavigationMenu>
+      </div>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Products" }));
+    expect(screen.queryByText("Product links")).toBeNull();
+    expect(
+      document.body.querySelector('[data-slot="portal-theme-scope"]'),
+    ).toBeNull();
   });
 });

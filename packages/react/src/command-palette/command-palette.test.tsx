@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { CommandPalette } from "./command-palette.js";
 
 const COMMANDS = [
@@ -88,21 +89,27 @@ describe("CommandPalette", () => {
 
   it("emits one uncontrolled query reset on close so async results can reset", () => {
     const onQueryChange = vi.fn();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const { rerender } = render(
-      <AsyncPalette open onQueryChange={onQueryChange} />,
-      { reactStrictMode: true },
-    );
-    fireEvent.change(screen.getByRole("combobox"), {
-      target: { value: "server query" },
-    });
-    expect(screen.queryByRole("option", { name: /New File/ })).toBeNull();
+    try {
+      const { rerender } = render(
+        <AsyncPalette open onQueryChange={onQueryChange} />,
+        { reactStrictMode: true },
+      );
+      fireEvent.change(screen.getByRole("combobox"), {
+        target: { value: "server query" },
+      });
+      expect(screen.queryByRole("option", { name: /New File/ })).toBeNull();
 
-    rerender(<AsyncPalette open={false} onQueryChange={onQueryChange} />);
-    rerender(<AsyncPalette open onQueryChange={onQueryChange} />);
-    expect(screen.getByRole<HTMLInputElement>("combobox").value).toBe("");
-    expect(screen.getByRole("option", { name: /New File/ })).toBeTruthy();
-    expect(onQueryChange.mock.calls).toEqual([["server query"], [""]]);
+      rerender(<AsyncPalette open={false} onQueryChange={onQueryChange} />);
+      rerender(<AsyncPalette open onQueryChange={onQueryChange} />);
+      expect(screen.getByRole<HTMLInputElement>("combobox").value).toBe("");
+      expect(screen.getByRole("option", { name: /New File/ })).toBeTruthy();
+      expect(onQueryChange.mock.calls).toEqual([["server query"], [""]]);
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it("uses replacement server results and keeps custom rows keyboard-selectable", () => {
@@ -326,11 +333,102 @@ describe("CommandPalette", () => {
   });
 
   it("has no axe violations when open", async () => {
-    const { container } = render(
-      <CommandPalette open items={COMMANDS} title="Command palette" />,
-    );
+    render(<CommandPalette open items={COMMANDS} title="Command palette" />);
 
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(await axe(container)).toHaveNoViolations();
+    expect(await axe(document.body)).toHaveNoViolations();
+  });
+
+  it("ignores global shortcut when shift, alt, composing, or defaultPrevented is active", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <CommandPalette
+        open={false}
+        onOpenChange={onOpenChange}
+        items={COMMANDS}
+        enableGlobalShortcut
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, altKey: true });
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, isComposing: true });
+    const prevented = new KeyboardEvent("keydown", {
+      key: "k",
+      ctrlKey: true,
+      cancelable: true,
+    });
+    prevented.preventDefault();
+    window.dispatchEvent(prevented);
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("does not hijack Home/End caret navigation in the search input", () => {
+    render(<CommandPalette open items={COMMANDS} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const secondOptionId = screen.getAllByRole("option")[1]?.id;
+    expect(input.getAttribute("aria-activedescendant")).toBe(secondOptionId);
+
+    const homeEvent = new KeyboardEvent("keydown", {
+      key: "Home",
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(homeEvent);
+    expect(homeEvent.defaultPrevented).toBe(false);
+    expect(input.getAttribute("aria-activedescendant")).toBe(secondOptionId);
+
+    const endEvent = new KeyboardEvent("keydown", {
+      key: "End",
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(endEvent);
+    expect(endEvent.defaultPrevented).toBe(false);
+  });
+
+  it("scrolls the newly active option into view during keyboard navigation", () => {
+    render(<CommandPalette open items={COMMANDS} />);
+    const options = screen.getAllByRole("option");
+    const scrollIntoView = vi.fn();
+    if (options[1]) {
+      options[1].scrollIntoView = scrollIntoView;
+    }
+
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
+  it("exposes grouped items with role=group and aria-labelledby", () => {
+    render(<CommandPalette open items={COMMANDS} />);
+    const fileGroup = screen.getByRole("group", { name: "File" });
+    expect(fileGroup).toBeTruthy();
+    const labelId = fileGroup.getAttribute("aria-labelledby");
+    expect(labelId).toBeTruthy();
+    expect(document.getElementById(labelId ?? "")?.textContent).toBe("File");
+  });
+
+  it("uses I18nProvider messages for title, placeholder, and searchLabel", () => {
+    render(
+      <I18nProvider
+        messages={{
+          commandPalette: "Befehlspalette",
+          commandPalettePlaceholder: "Befehl eingeben...",
+          searchCommands: "Befehle suchen",
+        }}
+      >
+        <CommandPalette open items={COMMANDS} />
+      </I18nProvider>,
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: "Befehlspalette" }),
+    ).toBeTruthy();
+    const input = screen.getByRole<HTMLInputElement>("combobox", {
+      name: "Befehle suchen",
+    });
+    expect(input.placeholder).toBe("Befehl eingeben...");
   });
 });

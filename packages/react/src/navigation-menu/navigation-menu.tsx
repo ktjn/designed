@@ -43,16 +43,16 @@ function NavigationMenuRoot<Value = unknown>({
   return (
     <PortalActivityContext.Provider value={activity.active}>
       <BaseNavigationMenu.Root
+        {...rest}
         data-slot="navigation-menu"
         value={value}
         defaultValue={defaultValue}
         className={className ? `${styles.root} ${className}` : styles.root}
         onValueChange={(next, eventDetails) => {
-          activity.onOpenChange(next != null);
           onValueChange?.(next, eventDetails);
+          activity.onOpenChange(next != null, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
-        {...rest}
       />
     </PortalActivityContext.Provider>
   );

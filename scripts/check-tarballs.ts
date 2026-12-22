@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   access,
   cp,
@@ -23,39 +23,135 @@ interface PackageSpec {
   name: string;
 }
 
+interface PackageManifest {
+  version?: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+}
+
 const packages: PackageSpec[] = [
   { dir: "packages/tokens", name: "@ktjn/designed-tokens" },
   { dir: "packages/icons", name: "@ktjn/designed-icons" },
   { dir: "packages/react", name: "@ktjn/designed-react" },
 ];
 
+function quoteForCmd(arg: string): string {
+  if (/^[A-Za-z0-9_./:\\@+-]+$/.test(arg)) {
+    return arg;
+  }
+  const escaped = arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1");
+  return `"${escaped}"`;
+}
+
 function run(
   command: string,
   args: string[],
   options: { cwd?: string; stdio?: "inherit" } = {},
 ): string {
-  // shell: true is only needed on Windows to resolve pnpm/npm/npx's .cmd
-  // shims; every argument here is a hardcoded string or a path this script
-  // generated itself (tmpdir, package versions), never external/untrusted
-  // input, so the usual shell-injection concern doesn't apply. Linux CI
-  // never takes this branch.
-  return execFileSync(command, args, {
-    encoding: "utf8",
-    shell: process.platform === "win32",
-    ...options,
-  });
+  const result =
+    process.platform === "win32"
+      ? spawnSync(
+          process.env.ComSpec ?? "cmd.exe",
+          [
+            "/d",
+            "/s",
+            "/c",
+            `"${[command, ...args].map(quoteForCmd).join(" ")}"`,
+          ],
+          {
+            encoding: "utf8",
+            windowsVerbatimArguments: true,
+            ...options,
+          },
+        )
+      : spawnSync(command, args, {
+          encoding: "utf8",
+          ...options,
+        });
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    const stderr = result.stderr?.trim();
+    throw new Error(
+      stderr
+        ? `${command} ${args.join(" ")} failed (${result.status}): ${stderr}`
+        : `${command} ${args.join(" ")} failed with exit code ${result.status}`,
+    );
+  }
+  return result.stdout ?? "";
+}
+
+async function readManifest(relativePath: string): Promise<PackageManifest> {
+  return JSON.parse(
+    await readFile(path.join(repoRoot, relativePath), "utf8"),
+  ) as PackageManifest;
+}
+
+function requireVersion(
+  manifest: PackageManifest,
+  pkgName: string,
+  source: string,
+): string {
+  const version =
+    manifest.dependencies?.[pkgName] ?? manifest.devDependencies?.[pkgName];
+  if (!version) {
+    throw new Error(`Missing ${pkgName} version in ${source}`);
+  }
+  return version;
 }
 
 async function main() {
+  const [exampleManifest, reactPackageManifest] = await Promise.all([
+    readManifest("examples/react/package.json"),
+    readManifest("packages/react/package.json"),
+  ]);
+
+  const reactVersion = requireVersion(
+    exampleManifest,
+    "react",
+    "examples/react/package.json",
+  );
+  const reactDomVersion = requireVersion(
+    exampleManifest,
+    "react-dom",
+    "examples/react/package.json",
+  );
+  const typesReactVersion = requireVersion(
+    exampleManifest,
+    "@types/react",
+    "examples/react/package.json",
+  );
+  const typesReactDomVersion = requireVersion(
+    exampleManifest,
+    "@types/react-dom",
+    "examples/react/package.json",
+  );
+  const viteVersion = requireVersion(
+    exampleManifest,
+    "vite",
+    "examples/react/package.json",
+  );
+  const viteReactPluginVersion = requireVersion(
+    exampleManifest,
+    "@vitejs/plugin-react",
+    "examples/react/package.json",
+  );
+  const typescriptVersion = requireVersion(
+    exampleManifest,
+    "typescript",
+    "examples/react/package.json",
+  );
+  const baseUiVersion = requireVersion(
+    reactPackageManifest,
+    "@base-ui/react",
+    "packages/react/package.json",
+  );
+
   const scratchDir = await mkdtemp(path.join(tmpdir(), "check-tarballs-"));
   const tarballPaths: Record<string, string> = {};
 
   try {
-    // Pack every publishable package. `pnpm pack` rewrites `workspace:*`
-    // dependencies (e.g. @ktjn/designed-react -> @ktjn/designed-icons) to a
-    // resolvable version range in the packed package.json, which is why the
-    // scratch install below needs local tarball paths for those siblings
-    // rather than a real registry.
     for (const pkg of packages) {
       const output = run("pnpm", ["pack", "--pack-destination", scratchDir], {
         cwd: path.join(repoRoot, pkg.dir),
@@ -68,9 +164,6 @@ async function main() {
       console.log(`packed ${pkg.name} -> ${tarballFile}`);
     }
 
-    // Install all three tarballs together into a plain (non-workspace) npm
-    // project, so cross-package resolution happens exactly the way it would
-    // for a real external consumer, not via pnpm's workspace symlinks.
     await writeFile(
       path.join(scratchDir, "package.json"),
       JSON.stringify(
@@ -94,16 +187,17 @@ async function main() {
         tarballPaths["@ktjn/designed-tokens"] ?? "",
         tarballPaths["@ktjn/designed-icons"] ?? "",
         tarballPaths["@ktjn/designed-react"] ?? "",
-        "react@19.3.1",
-        "react-dom@19.3.1",
-        "vite@8.3.8",
-        "@vitejs/plugin-react@6.3.0",
+        `react@${reactVersion}`,
+        `react-dom@${reactDomVersion}`,
+        `@types/react@${typesReactVersion}`,
+        `@types/react-dom@${typesReactDomVersion}`,
+        `vite@${viteVersion}`,
+        `@vitejs/plugin-react@${viteReactPluginVersion}`,
+        `typescript@${typescriptVersion}`,
       ],
       { cwd: scratchDir, stdio: "inherit" },
     );
 
-    // Tokens: no JS runtime, verify the CSS/JSON build outputs actually
-    // landed in the installed package.
     const tokensBaseCss = await readFile(
       path.join(
         scratchDir,
@@ -120,12 +214,6 @@ async function main() {
       "@ktjn/designed-tokens tarball: CSS output present and correct",
     );
 
-    // React + Icons: components import their own CSS Modules unprocessed
-    // (see README "Styling" section), which plain Node cannot load -- a
-    // documented consumer requirement, not a defect. Verifying via Vite
-    // (a real bundler) is what actually matches the documented contract,
-    // the same way examples/react does via workspace links instead of
-    // tarballs.
     await writeFile(
       path.join(scratchDir, "vite.config.js"),
       `import react from "@vitejs/plugin-react";\nimport { defineConfig } from "vite";\nexport default defineConfig({ plugins: [react()] });\n`,
@@ -148,9 +236,8 @@ createRoot(document.getElementById("root")).render(
     );
     run("npx", ["vite", "build"], { cwd: scratchDir, stdio: "inherit" });
     const assetsDir = path.join(scratchDir, "dist/assets");
-    const jsFile = (await readdir(assetsDir)).find((file) =>
-      file.endsWith(".js"),
-    );
+    const assetFiles = await readdir(assetsDir);
+    const jsFile = assetFiles.find((file) => file.endsWith(".js"));
     if (!jsFile) {
       throw new Error("Vite build produced no JS asset");
     }
@@ -160,8 +247,70 @@ createRoot(document.getElementById("root")).render(
         "Vite build output does not contain expected Button text",
       );
     }
+    const cssFile = assetFiles.find((file) => file.endsWith(".css"));
+    if (!cssFile) {
+      throw new Error("Vite build produced no CSS asset");
+    }
+    const builtCss = await readFile(path.join(assetsDir, cssFile), "utf8");
+    if (!builtCss.includes("--ds-color-background-default")) {
+      throw new Error(
+        "Vite build CSS asset does not contain expected design token custom properties",
+      );
+    }
     console.log(
-      "@ktjn/designed-react + @ktjn/designed-icons tarballs: Vite build succeeds and resolves CSS Modules",
+      "@ktjn/designed-react + @ktjn/designed-icons tarballs: Vite build succeeds and resolves CSS Modules and token CSS",
+    );
+
+    await writeFile(
+      path.join(scratchDir, "tsconfig.json"),
+      JSON.stringify(
+        {
+          compilerOptions: {
+            target: "ES2022",
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            jsx: "react-jsx",
+            strict: true,
+            noEmit: true,
+            skipLibCheck: true,
+          },
+          include: ["typecheck.tsx"],
+        },
+        null,
+        2,
+      ),
+    );
+    await writeFile(
+      path.join(scratchDir, "typecheck.tsx"),
+      `import { CloseIcon, type IconProps } from "@ktjn/designed-icons";
+import { Button, type ButtonProps } from "@ktjn/designed-react";
+import type {
+  CssVariableName,
+  TokenIdentifier,
+} from "@ktjn/designed-tokens/types";
+
+const tokenId: TokenIdentifier = "color.background.default";
+const cssVar: CssVariableName = "--ds-color-background-default";
+const iconProps: IconProps = { size: 16, "aria-hidden": true };
+const buttonProps: ButtonProps = { variant: "primary" };
+
+export function ConsumerCheck() {
+  return (
+    <Button
+      {...buttonProps}
+      data-token={tokenId}
+      style={{ background: \`var(\${cssVar})\` }}
+    >
+      <CloseIcon {...iconProps} />
+      Save
+    </Button>
+  );
+}
+`,
+    );
+    run("npx", ["tsc", "--noEmit"], { cwd: scratchDir, stdio: "inherit" });
+    console.log(
+      "@ktjn/designed-tokens/types + @ktjn/designed-icons + @ktjn/designed-react tarballs: consumer TypeScript check succeeds",
     );
 
     const mixedDir = path.join(scratchDir, "mixed-tokens-consumer");
@@ -223,8 +372,8 @@ createRoot(document.getElementById("root")).render(
         patchedTarball,
         tarballPaths["@ktjn/designed-icons"] ?? "",
         tarballPaths["@ktjn/designed-react"] ?? "",
-        "react@19.3.1",
-        "react-dom@19.3.1",
+        `react@${reactVersion}`,
+        `react-dom@${reactDomVersion}`,
       ],
       { cwd: mixedDir, stdio: "inherit" },
     );
@@ -257,9 +406,9 @@ createRoot(document.getElementById("root")).render(
         tarballPaths["@ktjn/designed-tokens"] ?? "",
         tarballPaths["@ktjn/designed-icons"] ?? "",
         tarballPaths["@ktjn/designed-react"] ?? "",
-        "@base-ui/react@^1.9.0",
-        "react@19.3.1",
-        "react-dom@19.3.1",
+        `@base-ui/react@${baseUiVersion}`,
+        `react@${reactVersion}`,
+        `react-dom@${reactDomVersion}`,
       ],
       { cwd: sharedBaseUiDir, stdio: "inherit" },
     );
@@ -278,7 +427,7 @@ createRoot(document.getElementById("root")).render(
     }
     if (hasNestedBaseUi) {
       throw new Error(
-        "Expected a single deduplicated @base-ui/react installation when consumer also declares @base-ui/react@^1.9.0",
+        `Expected a single deduplicated @base-ui/react installation when consumer also declares @base-ui/react@${baseUiVersion}`,
       );
     }
     console.log(
@@ -348,8 +497,8 @@ createRoot(document.getElementById("root")).render(
         tarballPaths["@ktjn/designed-tokens"] ?? "",
         patchedIconsTarball,
         tarballPaths["@ktjn/designed-react"] ?? "",
-        "react@19.3.1",
-        "react-dom@19.3.1",
+        `react@${reactVersion}`,
+        `react-dom@${reactDomVersion}`,
       ],
       { cwd: mixedIconsDir, stdio: "inherit" },
     );

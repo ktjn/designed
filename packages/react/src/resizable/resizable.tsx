@@ -17,7 +17,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import styles from "./resizable.module.css";
 
 export type ResizableOrientation = "horizontal" | "vertical";
@@ -295,6 +297,9 @@ function resolveStepPair(
   currentNext: number,
   delta: number,
 ): [number, number] {
+  if (!Number.isFinite(delta) || delta === 0) {
+    return [currentPrev, currentNext];
+  }
   const pairTotal = currentPrev + currentNext;
   const normalLow = Math.max(prevCfg.minSize, pairTotal - nextCfg.maxSize);
   const normalHigh = Math.min(prevCfg.maxSize, pairTotal - nextCfg.minSize);
@@ -429,15 +434,39 @@ function ResizableHandle({
   const ctx = useContext(ResizableContext);
   const pair = useContext(HandlePairContext);
   const Icon = useIconOverride("gripVertical", GripVerticalIcon);
+  const resolvedAriaLabel = useI18nMessage(
+    "resizePanel",
+    ariaLabel,
+    "Resize panel",
+  );
   const [dragging, setDragging] = useState(false);
   const dragStateRef = useRef<DragState | null>(null);
+  const cleanupWindowListenersRef = useRef<(() => void) | null>(null);
+  const ctxRef = useRef(ctx);
+  const pairRef = useRef(pair);
+  const disabledRef = useRef(disabled);
+
+  useIsomorphicLayoutEffect(() => {
+    ctxRef.current = ctx;
+    pairRef.current = pair;
+    disabledRef.current = disabled;
+  });
 
   useEffect(() => {
     if (disabled) {
+      cleanupWindowListenersRef.current?.();
+      cleanupWindowListenersRef.current = null;
       dragStateRef.current = null;
       setDragging(false);
     }
   }, [disabled]);
+
+  useEffect(() => {
+    return () => {
+      cleanupWindowListenersRef.current?.();
+      cleanupWindowListenersRef.current = null;
+    };
+  }, []);
 
   if (!ctx || !pair) {
     throw new Error(
@@ -461,7 +490,8 @@ function ResizableHandle({
     onKeyDown?.(event);
     if (event.defaultPrevented || disabled) return;
 
-    const deltaMagnitude = step * (event.shiftKey ? 2 : 1);
+    const validStep = Number.isFinite(step) && step > 0;
+    const deltaMagnitude = validStep ? step * (event.shiftKey ? 2 : 1) : 0;
     const isHorizontal = ctx.orientation === "horizontal";
 
     if (
@@ -469,6 +499,7 @@ function ResizableHandle({
       (event.key === "ArrowLeft" || event.key === "ArrowRight")
     ) {
       event.preventDefault();
+      if (!validStep) return;
       const rtl = isContainerRtl(ctx.containerRef.current);
       const rawDirection = event.key === "ArrowRight" ? 1 : -1;
       const direction = rtl ? -rawDirection : rawDirection;
@@ -481,6 +512,7 @@ function ResizableHandle({
       (event.key === "ArrowUp" || event.key === "ArrowDown")
     ) {
       event.preventDefault();
+      if (!validStep) return;
       const direction = event.key === "ArrowDown" ? 1 : -1;
       ctx.stepPair(prevIndex, nextIndex, direction * deltaMagnitude);
       return;
@@ -505,6 +537,71 @@ function ResizableHandle({
     }
   };
 
+  const applyPointerMove = (
+    pointerId: number,
+    clientX: number,
+    clientY: number,
+  ) => {
+    const drag = dragStateRef.current;
+    const activeCtx = ctxRef.current;
+    const activePair = pairRef.current;
+    if (
+      !drag ||
+      !activeCtx ||
+      !activePair ||
+      drag.pointerId !== pointerId ||
+      disabledRef.current
+    ) {
+      return;
+    }
+
+    const container = activeCtx.containerRef.current;
+    if (!container) return;
+
+    const rect = container.getBoundingClientRect();
+    const isHorizontal = activeCtx.orientation === "horizontal";
+    const containerSize = isHorizontal ? rect.width : rect.height;
+    if (containerSize <= 0) return;
+
+    const currentPos = isHorizontal ? clientX : clientY;
+    const rawDeltaPx = currentPos - drag.startPos;
+    const signedDeltaPx = drag.isRtl ? -rawDeltaPx : rawDeltaPx;
+    const deltaPercent = (signedDeltaPx / containerSize) * 100;
+
+    activeCtx.resizePairFromDrag(
+      activePair.prevIndex,
+      activePair.nextIndex,
+      drag.startSizes,
+      deltaPercent,
+    );
+  };
+
+  const finishDrag = (
+    pointerId: number | undefined,
+    target?: HTMLDivElement | null,
+  ) => {
+    const drag = dragStateRef.current;
+    if (!drag) return;
+    if (pointerId !== undefined && drag.pointerId !== pointerId) {
+      return;
+    }
+
+    if (
+      target &&
+      pointerId !== undefined &&
+      typeof target.releasePointerCapture === "function" &&
+      typeof target.hasPointerCapture === "function" &&
+      target.hasPointerCapture(pointerId)
+    ) {
+      target.releasePointerCapture(pointerId);
+    }
+
+    cleanupWindowListenersRef.current?.();
+    cleanupWindowListenersRef.current = null;
+    dragStateRef.current = null;
+    setDragging(false);
+  };
+
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     onPointerDown?.(event);
     if (event.defaultPrevented || disabled) return;
@@ -512,11 +609,19 @@ function ResizableHandle({
 
     event.preventDefault();
 
+    cleanupWindowListenersRef.current?.();
+    cleanupWindowListenersRef.current = null;
+
+    let captured = false;
     if (typeof event.currentTarget.setPointerCapture === "function") {
       try {
         event.currentTarget.setPointerCapture(event.pointerId);
+        captured =
+          typeof event.currentTarget.hasPointerCapture === "function"
+            ? event.currentTarget.hasPointerCapture(event.pointerId)
+            : true;
       } catch {
-        undefined;
+        captured = false;
       }
     }
 
@@ -528,64 +633,56 @@ function ResizableHandle({
       isRtl: isHorizontal && isContainerRtl(ctx.containerRef.current),
     };
     setDragging(true);
+
+    if (!captured) {
+      const handleWindowMove = (moveEvent: globalThis.PointerEvent) => {
+        applyPointerMove(
+          moveEvent.pointerId,
+          moveEvent.clientX,
+          moveEvent.clientY,
+        );
+      };
+      const handleWindowEnd = (endEvent: globalThis.PointerEvent) => {
+        finishDrag(endEvent.pointerId);
+      };
+      window.addEventListener("pointermove", handleWindowMove);
+      window.addEventListener("pointerup", handleWindowEnd);
+      window.addEventListener("pointercancel", handleWindowEnd);
+      cleanupWindowListenersRef.current = () => {
+        window.removeEventListener("pointermove", handleWindowMove);
+        window.removeEventListener("pointerup", handleWindowEnd);
+        window.removeEventListener("pointercancel", handleWindowEnd);
+      };
+    }
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     onPointerMove?.(event);
-    const drag = dragStateRef.current;
-    if (!drag || drag.pointerId !== event.pointerId || disabled) return;
-
-    const container = ctx.containerRef.current;
-    if (!container) return;
-
-    const rect = container.getBoundingClientRect();
-    const isHorizontal = ctx.orientation === "horizontal";
-    const containerSize = isHorizontal ? rect.width : rect.height;
-    if (containerSize <= 0) return;
-
-    const currentPos = isHorizontal ? event.clientX : event.clientY;
-    const rawDeltaPx = currentPos - drag.startPos;
-    const signedDeltaPx = drag.isRtl ? -rawDeltaPx : rawDeltaPx;
-    const deltaPercent = (signedDeltaPx / containerSize) * 100;
-
-    ctx.resizePairFromDrag(prevIndex, nextIndex, drag.startSizes, deltaPercent);
-  };
-
-  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
-    const drag = dragStateRef.current;
-    if (!drag) return;
-    if (event.pointerId !== undefined && drag.pointerId !== event.pointerId) {
-      return;
-    }
-
-    if (
-      typeof event.currentTarget.releasePointerCapture === "function" &&
-      typeof event.currentTarget.hasPointerCapture === "function" &&
-      event.currentTarget.hasPointerCapture(event.pointerId)
-    ) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-
-    dragStateRef.current = null;
-    setDragging(false);
+    applyPointerMove(event.pointerId, event.clientX, event.clientY);
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
     onPointerUp?.(event);
-    endDrag(event);
+    finishDrag(event.pointerId, event.currentTarget);
   };
 
   const handlePointerCancel = (event: PointerEvent<HTMLDivElement>) => {
     onPointerCancel?.(event);
-    endDrag(event);
+    finishDrag(event.pointerId, event.currentTarget);
   };
 
   const handleLostPointerCapture = (event: PointerEvent<HTMLDivElement>) => {
     onLostPointerCapture?.(event);
-    endDrag(event);
+    finishDrag(event.pointerId, event.currentTarget);
   };
 
   const classes = [styles.handle, className].filter(Boolean).join(" ");
+  const computedAriaLabel =
+    ariaLabel !== undefined
+      ? ariaLabel
+      : ariaLabelledBy !== undefined
+        ? undefined
+        : resolvedAriaLabel;
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: interactive window splitter requires focusable container with optional grip children, which void <hr> cannot hold
@@ -603,7 +700,7 @@ function ResizableHandle({
       aria-valuenow={Math.round(prevSize)}
       aria-valuemin={ariaMin}
       aria-valuemax={ariaMax}
-      aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : "Resize panel")}
+      aria-label={computedAriaLabel}
       aria-labelledby={ariaLabelledBy}
       aria-disabled={disabled || undefined}
       className={classes}
@@ -699,18 +796,26 @@ function ResizableRoot({
     }
   }
 
+  const panelCount = panelConfigs.length;
   const [sizesState, setSizesState] = useState<number[]>(() =>
     computeInitialSizes(panelConfigs),
   );
   const sizes =
-    sizesState.length === panelConfigs.length
+    sizesState.length === panelCount
       ? sizesState
       : computeInitialSizes(panelConfigs);
 
   const sizesRef = useRef<number[]>(sizes);
-  if (sizesRef.current.length !== panelConfigs.length) {
+  const prevPanelCountRef = useRef<number>(panelCount);
+
+  useIsomorphicLayoutEffect(() => {
     sizesRef.current = sizes;
-  }
+    if (prevPanelCountRef.current !== panelCount) {
+      prevPanelCountRef.current = panelCount;
+      preCollapseSizesRef.current.clear();
+      setSizesState(sizes);
+    }
+  }, [panelCount, sizes]);
 
   const assignContainerRef = useCallback(
     (node: HTMLDivElement | null) => {

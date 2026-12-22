@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { Field } from "../field/field";
+import { Fieldset } from "../fieldset/fieldset";
 import { TimePicker } from "./time-picker";
 
 describe("TimePicker", () => {
@@ -47,5 +48,24 @@ describe("TimePicker", () => {
       </Field>,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("merges aria-describedby with Field and respects Fieldset disabled", () => {
+    render(
+      <Fieldset disabled>
+        <Field>
+          <Field.Label>Meeting time</Field.Label>
+          <TimePicker aria-describedby="extra-hint" />
+          <Field.Description>Use 24-hour time.</Field.Description>
+          <span id="extra-hint">Extra hint</span>
+        </Field>
+      </Fieldset>,
+    );
+
+    const input = screen.getByLabelText("Meeting time") as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+    const describedBy = input.getAttribute("aria-describedby") ?? "";
+    expect(describedBy).toContain("extra-hint");
+    expect(describedBy).toContain(screen.getByText("Use 24-hour time.").id);
   });
 });

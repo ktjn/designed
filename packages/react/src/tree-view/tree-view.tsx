@@ -1,6 +1,7 @@
+import { useDirection } from "@base-ui/react/direction-provider";
 import { ChevronRightIcon } from "@ktjn/designed-icons";
 import type { HTMLAttributes, KeyboardEvent, ReactNode, Ref } from "react";
-import { useRef, useState } from "react";
+import { isValidElement, useEffect, useId, useRef, useState } from "react";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import styles from "./tree-view.module.css";
 
@@ -34,10 +35,25 @@ interface FlatNode<T> {
   node: TreeViewNode<T>;
   level: number;
   parentId: string | null;
+  setSize: number;
+  posInSet: number;
+}
+
+function extractNodeText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractNodeText).join("");
+  }
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return extractNodeText(node.props.children);
+  }
+  return "";
 }
 
 function defaultGetItemLabel(node: TreeViewNode): string {
-  return typeof node.label === "string" ? node.label : String(node.label);
+  return extractNodeText(node.label);
 }
 
 function flatten<T>(
@@ -47,8 +63,11 @@ function flatten<T>(
   parentId: string | null,
   out: FlatNode<T>[],
 ): void {
-  for (const node of items) {
-    out.push({ node, level, parentId });
+  const setSize = items.length;
+  for (let index = 0; index < items.length; index += 1) {
+    const node = items[index];
+    if (!node) continue;
+    out.push({ node, level, parentId, setSize, posInSet: index + 1 });
     if (node.children && expanded.has(node.id)) {
       flatten(node.children, expanded, level + 1, node.id, out);
     }
@@ -72,6 +91,8 @@ export function TreeView<T = unknown>({
   ...rest
 }: TreeViewProps<T>) {
   const ToggleIcon = useIconOverride("chevronRight", ChevronRightIcon);
+  const providerDirection = useDirection();
+  const treeId = useId();
   const [internalSelected, setInternalSelected] = useState<string[]>(
     Array.from(defaultSelected),
   );
@@ -84,6 +105,9 @@ export function TreeView<T = unknown>({
 
   const flat: FlatNode<T>[] = [];
   flatten(items, expandedSet, 0, null, flat);
+  const flatById = new Map<string, FlatNode<T>>(
+    flat.map((entry) => [entry.node.id, entry]),
+  );
   const enabledFlat = flat.filter((entry) => !entry.node.disabled);
 
   const [activeId, setActiveId] = useState<string | undefined>(
@@ -101,6 +125,12 @@ export function TreeView<T = unknown>({
     undefined,
   );
 
+  useEffect(() => {
+    return () => {
+      clearTimeout(typeaheadTimer.current);
+    };
+  }, []);
+
   function setExpanded(next: string[]) {
     if (expanded === undefined) {
       setInternalExpanded(next);
@@ -116,6 +146,7 @@ export function TreeView<T = unknown>({
   }
 
   function toggleExpanded(node: TreeViewNode<T>) {
+    if (node.disabled) return;
     const isExpanded = expandedSet.has(node.id);
     if (!isExpanded && node.hasChildren && !node.children) {
       onLoadChildren?.(node);
@@ -143,6 +174,17 @@ export function TreeView<T = unknown>({
     itemRefs.current.get(id)?.focus();
   }
 
+  function findNearestEnabledAncestor(parentId: string | null): string | null {
+    let currentId = parentId;
+    while (currentId) {
+      const parent = flatById.get(currentId);
+      if (!parent) return null;
+      if (!parent.node.disabled) return parent.node.id;
+      currentId = parent.parentId;
+    }
+    return null;
+  }
+
   function handleKeyDown(
     event: KeyboardEvent<HTMLDivElement>,
     entry: FlatNode<T>,
@@ -152,71 +194,101 @@ export function TreeView<T = unknown>({
       entry.node.children?.length || entry.node.hasChildren,
     );
     const isExpanded = expandedSet.has(entry.node.id);
+    const nearestDir = event.currentTarget
+      .closest("[dir]")
+      ?.getAttribute("dir");
+    const resolvedDirection =
+      nearestDir === "rtl" || nearestDir === "ltr"
+        ? nearestDir
+        : providerDirection;
+    const expandKey = resolvedDirection === "rtl" ? "ArrowLeft" : "ArrowRight";
+    const collapseKey =
+      resolvedDirection === "rtl" ? "ArrowRight" : "ArrowLeft";
 
-    switch (event.key) {
-      case "ArrowDown": {
-        event.preventDefault();
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = enabledFlat[index + 1];
+      if (next) focusItem(next.node.id);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const prev = enabledFlat[index - 1];
+      if (prev) focusItem(prev.node.id);
+      return;
+    }
+    if (event.key === expandKey) {
+      event.preventDefault();
+      if (hasChildren && !isExpanded) {
+        toggleExpanded(entry.node);
+      } else if (hasChildren && isExpanded) {
         const next = enabledFlat[index + 1];
-        if (next) focusItem(next.node.id);
-        break;
+        if (next?.parentId === entry.node.id) focusItem(next.node.id);
       }
-      case "ArrowUp": {
-        event.preventDefault();
-        const prev = enabledFlat[index - 1];
-        if (prev) focusItem(prev.node.id);
-        break;
+      return;
+    }
+    if (event.key === collapseKey) {
+      event.preventDefault();
+      if (hasChildren && isExpanded) {
+        toggleExpanded(entry.node);
+      } else if (entry.parentId) {
+        const ancestorId = findNearestEnabledAncestor(entry.parentId);
+        if (ancestorId) focusItem(ancestorId);
       }
-      case "ArrowRight": {
-        event.preventDefault();
-        if (hasChildren && !isExpanded) {
-          toggleExpanded(entry.node);
-        } else if (hasChildren && isExpanded) {
-          const next = enabledFlat[index + 1];
-          if (next?.parentId === entry.node.id) focusItem(next.node.id);
-        }
-        break;
-      }
-      case "ArrowLeft": {
-        event.preventDefault();
-        if (hasChildren && isExpanded) {
-          toggleExpanded(entry.node);
-        } else if (entry.parentId) {
-          focusItem(entry.parentId);
-        }
-        break;
-      }
-      case "Home": {
-        event.preventDefault();
-        const first = enabledFlat[0];
-        if (first) focusItem(first.node.id);
-        break;
-      }
-      case "End": {
-        event.preventDefault();
-        const last = enabledFlat[enabledFlat.length - 1];
-        if (last) focusItem(last.node.id);
-        break;
-      }
-      case "Enter":
-      case " ": {
-        event.preventDefault();
-        toggleSelected(entry.node);
-        if (hasChildren) toggleExpanded(entry.node);
-        break;
-      }
-      default: {
-        if (event.key.length === 1 && /\S/.test(event.key)) {
-          typeaheadBuffer.current += event.key.toLowerCase();
-          clearTimeout(typeaheadTimer.current);
-          typeaheadTimer.current = setTimeout(() => {
-            typeaheadBuffer.current = "";
-          }, 500);
-          const match = enabledFlat.find((e) =>
-            getItemLabel(e.node)
-              .toLowerCase()
-              .startsWith(typeaheadBuffer.current),
-          );
-          if (match) focusItem(match.node.id);
+      return;
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      const first = enabledFlat[0];
+      if (first) focusItem(first.node.id);
+      return;
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      const last = enabledFlat[enabledFlat.length - 1];
+      if (last) focusItem(last.node.id);
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      toggleSelected(entry.node);
+      if (hasChildren) toggleExpanded(entry.node);
+      return;
+    }
+
+    if (
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      event.key.length === 1 &&
+      /\S/.test(event.key)
+    ) {
+      const char = event.key.toLowerCase();
+      const isRepeatedSingleChar =
+        typeaheadBuffer.current.length === 1 &&
+        typeaheadBuffer.current === char;
+      const nextBuffer = isRepeatedSingleChar
+        ? char
+        : typeaheadBuffer.current + char;
+      typeaheadBuffer.current = nextBuffer;
+      clearTimeout(typeaheadTimer.current);
+      typeaheadTimer.current = setTimeout(() => {
+        typeaheadBuffer.current = "";
+      }, 500);
+      const startOffset =
+        nextBuffer.length === 1 ? index + 1 : Math.max(index, 0);
+      for (let step = 0; step < enabledFlat.length; step += 1) {
+        const candidate =
+          enabledFlat[(startOffset + step) % enabledFlat.length];
+        if (
+          candidate &&
+          getItemLabel(candidate.node)
+            .trim()
+            .toLowerCase()
+            .startsWith(nextBuffer)
+        ) {
+          focusItem(candidate.node.id);
+          break;
         }
       }
     }
@@ -234,7 +306,7 @@ export function TreeView<T = unknown>({
       {...rest}
     >
       {flat.map((entry) => {
-        const { node, level } = entry;
+        const { node, level, setSize, posInSet } = entry;
         const isExpanded = expandedSet.has(node.id);
         const hasChildren = Boolean(node.children?.length || node.hasChildren);
         const isSelected = currentSelected.includes(node.id);
@@ -249,8 +321,10 @@ export function TreeView<T = unknown>({
             }}
             role="treeitem"
             data-slot="tree-view-item"
-            id={`tree-item-${node.id}`}
+            id={`${treeId}-${node.id}`}
             aria-level={level + 1}
+            aria-setsize={setSize}
+            aria-posinset={posInSet}
             aria-expanded={hasChildren ? isExpanded : undefined}
             aria-selected={isSelected}
             aria-disabled={node.disabled || undefined}
@@ -268,19 +342,19 @@ export function TreeView<T = unknown>({
             onKeyDown={(event) => handleKeyDown(event, entry)}
           >
             {hasChildren ? (
-              <button
-                type="button"
-                tabIndex={-1}
+              <span
                 aria-hidden="true"
                 data-slot="tree-view-toggle"
                 className={styles.toggle}
                 onClick={(event) => {
                   event.stopPropagation();
+                  if (node.disabled) return;
+                  focusItem(node.id);
                   toggleExpanded(node);
                 }}
               >
                 <ToggleIcon aria-hidden />
-              </button>
+              </span>
             ) : (
               <span className={styles.togglePlaceholder} />
             )}

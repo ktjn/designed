@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { Checkbox } from "../checkbox/checkbox";
 import { Field } from "../field/field";
+import { Fieldset } from "../fieldset/fieldset";
 import { CheckboxGroup } from "./checkbox-group";
 
 function SelectAll() {
@@ -84,6 +85,47 @@ describe("CheckboxGroup", () => {
       </Field>,
     );
     expect(screen.getByRole("checkbox")).toHaveProperty("ariaDisabled", "true");
+  });
+
+  it("inherits disabled from Fieldset context", () => {
+    render(
+      <Fieldset disabled>
+        <CheckboxGroup>
+          <Checkbox value="apple" aria-label="Apple" />
+        </CheckboxGroup>
+      </Fieldset>,
+    );
+    expect(screen.getByRole("checkbox")).toHaveProperty("ariaDisabled", "true");
+  });
+
+  it("forwards Field label, description, error, and invalid state without duplicating child IDs", () => {
+    const { container } = render(
+      <Field invalid>
+        <Field.Label>Fruits</Field.Label>
+        <Field.Description>Pick at least one</Field.Description>
+        <Field.Error>Selection required</Field.Error>
+        <CheckboxGroup aria-describedby="custom-hint">
+          <Checkbox value="apple" aria-label="Apple" />
+          <Checkbox value="banana" aria-label="Banana" />
+        </CheckboxGroup>
+      </Field>,
+    );
+    const group = container.querySelector('[data-slot="checkbox-group"]');
+    const label = screen.getByText("Fruits");
+    const description = screen.getByText("Pick at least one");
+    const error = screen.getByText("Selection required");
+
+    expect(group?.getAttribute("aria-labelledby")).toBe(label.id);
+    expect(group?.getAttribute("aria-invalid")).toBe("true");
+    expect(group?.getAttribute("aria-describedby")).toContain("custom-hint");
+    expect(group?.getAttribute("aria-describedby")).toContain(description.id);
+    expect(group?.getAttribute("aria-describedby")).toContain(error.id);
+
+    const checkboxes = screen.getAllByRole("checkbox");
+    const ids = checkboxes
+      .map((el) => el.getAttribute("id"))
+      .filter((id): id is string => Boolean(id));
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("applies the horizontal orientation as a data attribute", () => {

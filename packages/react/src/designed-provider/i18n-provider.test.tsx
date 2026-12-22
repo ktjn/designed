@@ -1,6 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { I18nProvider, useI18nMessage, useLocale } from "./i18n-provider.js";
+import {
+  DEFAULT_I18N_MESSAGES,
+  I18nProvider,
+  useI18nMessage,
+  useLocale,
+} from "./i18n-provider.js";
 
 function CloseLabel({ explicit }: { explicit?: string }) {
   const label = useI18nMessage("close", explicit, "Close");
@@ -52,6 +57,28 @@ describe("useI18nMessage", () => {
     );
     expect(screen.getByTestId("close-label").textContent).toBe("Zavřít");
     expect(screen.getByTestId("dismiss-label").textContent).toBe("Ignorer");
+  });
+
+  it("preserves inherited parent messages when a nested provider sets a key to undefined", () => {
+    render(
+      <I18nProvider messages={{ close: "Fermer", dismiss: "Ignorer" }}>
+        <I18nProvider messages={{ close: undefined }}>
+          <CloseLabel />
+          <DismissLabel />
+        </I18nProvider>
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId("close-label").textContent).toBe("Fermer");
+    expect(screen.getByTestId("dismiss-label").textContent).toBe("Ignorer");
+  });
+
+  it("exports default messages for component library i18n keys", () => {
+    expect(DEFAULT_I18N_MESSAGES.somethingWentWrong).toBe(
+      "Something went wrong",
+    );
+    expect(DEFAULT_I18N_MESSAGES.tryAgain).toBe("Try again");
+    expect(DEFAULT_I18N_MESSAGES.showPassword).toBeTruthy();
+    expect(DEFAULT_I18N_MESSAGES.chooseFiles).toBeTruthy();
   });
 });
 

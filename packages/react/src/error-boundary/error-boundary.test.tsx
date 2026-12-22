@@ -3,7 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { ErrorBoundary } from "./error-boundary.js";
+
+function ThrowValue({ value }: { value: unknown }): never {
+  throw value;
+}
 
 function Bomb({ shouldThrow }: { shouldThrow: boolean }) {
   if (shouldThrow) {
@@ -128,5 +133,108 @@ describe("ErrorBoundary", () => {
       </ErrorBoundary>,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("enters fallback and normalizes falsy thrown values into Error instances", () => {
+    for (const falsyValue of ["", 0, false, null, undefined]) {
+      const onError = vi.fn();
+      const { unmount } = render(
+        <ErrorBoundary onError={onError}>
+          <ThrowValue value={falsyValue} />
+        </ErrorBoundary>,
+      );
+
+      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+      expect(onError.mock.calls[0]?.[0].message).toBe(String(falsyValue));
+      unmount();
+    }
+  });
+
+  it("normalizes non-Error string and object throws for fallback and onError", () => {
+    const onError = vi.fn();
+    const { rerender } = render(
+      <ErrorBoundary
+        onError={onError}
+        fallback={({ error }) => <div data-testid="msg">{error.message}</div>}
+      >
+        <ThrowValue value="string failure" />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByTestId("msg").textContent).toBe("string failure");
+    expect(onError.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+    expect(onError.mock.calls[0]?.[0].message).toBe("string failure");
+
+    rerender(
+      <ErrorBoundary
+        key="obj"
+        onError={onError}
+        fallback={({ error }) => <div data-testid="msg">{error.message}</div>}
+      >
+        <ThrowValue value={{ code: 500 }} />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByTestId("msg").textContent).toBe("[object Object]");
+    expect(onError.mock.calls[1]?.[0]).toBeInstanceOf(Error);
+  });
+
+  it("does not loop or reset when resetKeys contains NaN across re-renders", () => {
+    const onError = vi.fn();
+    const { rerender } = render(
+      <ErrorBoundary resetKeys={[Number.NaN]} onError={onError}>
+        <Bomb shouldThrow={true} />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert")).toBeTruthy();
+    const callsAfterInitialThrow = onError.mock.calls.length;
+
+    rerender(
+      <ErrorBoundary resetKeys={[Number.NaN]} onError={onError}>
+        <Bomb shouldThrow={true} />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(onError.mock.calls.length).toBe(callsAfterInitialThrow);
+  });
+
+  it("adds role='alert' and omits the description paragraph when error.message is empty", () => {
+    const { container } = render(
+      <ErrorBoundary>
+        <ThrowValue value={new Error("")} />
+      </ErrorBoundary>,
+    );
+
+    const fallback = screen.getByRole("alert");
+    expect(fallback.getAttribute("data-slot")).toBe("error-boundary-fallback");
+    expect(
+      container.querySelector(
+        '[data-slot="error-boundary-fallback-description"]',
+      ),
+    ).toBeNull();
+  });
+
+  it("reads default fallback title and retry button text from I18nProvider", () => {
+    render(
+      <I18nProvider
+        messages={{
+          somethingWentWrong: "Etwas ist schiefgelaufen",
+          tryAgain: "Erneut versuchen",
+        }}
+      >
+        <ErrorBoundary>
+          <Bomb shouldThrow={true} />
+        </ErrorBoundary>
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText("Etwas ist schiefgelaufen")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Erneut versuchen" }),
+    ).toBeTruthy();
   });
 });

@@ -39,7 +39,9 @@ export function Avatar({
       <BaseAvatar.Fallback
         data-slot="avatar-fallback"
         className={styles.fallback}
-        aria-label={alt}
+        role={alt ? "img" : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : true}
       >
         {fallback}
       </BaseAvatar.Fallback>

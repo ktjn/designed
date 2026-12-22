@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Popover } from "./popover";
 
@@ -23,5 +23,50 @@ describe("Popover", () => {
     );
     expect(screen.getByRole("button", { name: "Info" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not leak a portal scope host when open is canceled via eventDetails.cancel()", () => {
+    render(
+      <div data-brand="editorial">
+        <Popover
+          onOpenChange={(next, eventDetails) => {
+            if (next) {
+              eventDetails?.cancel();
+            }
+          }}
+        >
+          <Popover.Trigger>Info</Popover.Trigger>
+          <Popover.Content>
+            <Popover.Title>More info</Popover.Title>
+          </Popover.Content>
+        </Popover>
+      </div>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Info" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      document.body.querySelector('[data-slot="portal-theme-scope"]'),
+    ).toBeNull();
+  });
+
+  it("supports nativeButton={false} on Trigger and Close", () => {
+    render(
+      <Popover>
+        <Popover.Trigger
+          nativeButton={false}
+          render={<span role="button">Custom info</span>}
+        />
+        <Popover.Content>
+          <Popover.Close
+            nativeButton={false}
+            render={<span role="button">Close</span>}
+          />
+        </Popover.Content>
+      </Popover>,
+    );
+    expect(screen.getByRole("button", { name: "Custom info" }).tagName).toBe(
+      "SPAN",
+    );
   });
 });

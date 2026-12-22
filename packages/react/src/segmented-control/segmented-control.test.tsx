@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { Field } from "../field/field";
+import { Fieldset } from "../fieldset/fieldset";
 import { SegmentedControl } from "./segmented-control";
 
 function ControlledSegmentedControl({
@@ -713,5 +715,57 @@ describe("SegmentedControl", () => {
     );
 
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("integrates with Field and Fieldset and renders a hidden input when name is provided", async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = render(
+      <form>
+        <Field invalid>
+          <Field.Label>View mode</Field.Label>
+          <SegmentedControl
+            name="view"
+            defaultValue="list"
+            aria-describedby="extra-help"
+          >
+            <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+            <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+          </SegmentedControl>
+          <Field.Description>Choose layout.</Field.Description>
+          <Field.Error>Invalid layout.</Field.Error>
+          <span id="extra-help">Extra help</span>
+        </Field>
+      </form>,
+    );
+
+    const group = screen.getByRole("radiogroup", { name: "View mode" });
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    const describedBy = group.getAttribute("aria-describedby") ?? "";
+    expect(describedBy).toContain("extra-help");
+    expect(describedBy).toContain(screen.getByText("Choose layout.").id);
+    expect(describedBy).toContain(screen.getByText("Invalid layout.").id);
+
+    const hidden = container.querySelector(
+      'input[type="hidden"][name="view"]',
+    ) as HTMLInputElement;
+    expect(hidden).toBeTruthy();
+    expect(hidden.value).toBe("list");
+
+    await user.click(screen.getByRole("radio", { name: "Grid" }));
+    expect(hidden.value).toBe("grid");
+    expect(await axe(container)).toHaveNoViolations();
+
+    rerender(
+      <Fieldset disabled>
+        <SegmentedControl aria-label="View mode" defaultValue="list">
+          <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+          <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+        </SegmentedControl>
+      </Fieldset>,
+    );
+    expect(
+      (screen.getByRole("radio", { name: "List" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 });

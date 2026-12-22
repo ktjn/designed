@@ -13,3 +13,9 @@
   -webkit-line-clamp: var(--lines);
   white-space: normal;
 }
+
+.root:focus-visible {
+  outline: 2px solid var(--ds-color-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--ds-radius-control);
+}

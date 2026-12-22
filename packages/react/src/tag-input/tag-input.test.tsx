@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { Field } from "../field/field.js";
+import { Fieldset } from "../fieldset/fieldset.js";
 import { TagInput } from "./tag-input.js";
 
 function ControlledHarness() {
@@ -349,5 +350,148 @@ describe("TagInput", () => {
     await user.click(input);
     expect(screen.getByRole("listbox")).toBeTruthy();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("emits hidden inputs for committed tags when name is set and manages required/aria-required", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <form>
+        <TagInput aria-label="Skills" name="skills" required />
+      </form>,
+    );
+
+    const input = screen.getByRole("textbox", {
+      name: "Skills",
+    }) as HTMLInputElement;
+    expect(input.hasAttribute("name")).toBe(false);
+    expect(input.required).toBe(true);
+    expect(input.getAttribute("aria-required")).toBe("true");
+    expect(container.querySelectorAll('input[type="hidden"]')).toHaveLength(0);
+
+    await user.type(input, "react{Enter}ts{Enter}");
+    expect(input.required).toBe(false);
+    expect(input.getAttribute("aria-required")).toBe("true");
+
+    const hiddenInputs = Array.from(
+      container.querySelectorAll<HTMLInputElement>(
+        'input[type="hidden"][name="skills"]',
+      ),
+    );
+    expect(hiddenInputs.map((el) => el.value)).toEqual(["react", "ts"]);
+  });
+
+  it("uses suggestionsLabel prop or I18nProvider suggestions message", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <I18nProvider messages={{ suggestions: "Propositions" }}>
+        <TagInput aria-label="Languages" suggestions={["Rust", "Go"]} />
+      </I18nProvider>,
+    );
+
+    await user.click(screen.getByRole("combobox", { name: "Languages" }));
+    expect(screen.getByRole("listbox", { name: "Propositions" })).toBeTruthy();
+
+    rerender(
+      <I18nProvider messages={{ suggestions: "Propositions" }}>
+        <TagInput
+          aria-label="Languages"
+          suggestions={["Rust", "Go"]}
+          suggestionsLabel="Suggested languages"
+        />
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByRole("listbox", { name: "Suggested languages" }),
+    ).toBeTruthy();
+  });
+
+  it("preserves rejected input on delimiter change and paste and handles repeated delimiter checks without stateful regex bugs", () => {
+    const onReject = vi.fn();
+    render(
+      <TagInput
+        aria-label="Emails"
+        validate={(tag) => tag.includes("@")}
+        onReject={onReject}
+      />,
+    );
+
+    const input = screen.getByRole("textbox", {
+      name: "Emails",
+    }) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "invalid-one," } });
+    expect(onReject).toHaveBeenCalledWith("invalid-one", "invalid");
+    expect(input.value).toBe("invalid-one");
+
+    fireEvent.change(input, { target: { value: "good@a.com,bad-two," } });
+    expect(screen.getByText("good@a.com")).toBeTruthy();
+    expect(onReject).toHaveBeenCalledWith("bad-two", "invalid");
+    expect(input.value).toBe("bad-two");
+
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => "ok@b.com, not-valid",
+      },
+    });
+    expect(screen.getByText("ok@b.com")).toBeTruthy();
+    expect(onReject).toHaveBeenCalledWith("not-valid", "invalid");
+    expect(input.value).toBe("not-valid");
+  });
+
+  it("reopens suggestions on ArrowDown after Escape, hides when maxTags reached, and handles duplicate suggestions", async () => {
+    const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(
+        <TagInput
+          aria-label="Languages"
+          maxTags={2}
+          suggestions={["Rust", "Rust", "Go", "Zig"]}
+        />,
+      );
+
+      const input = screen.getByRole("combobox", { name: "Languages" });
+      await user.click(input);
+      expect(screen.getByRole("listbox")).toBeTruthy();
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("listbox")).toBeNull();
+
+      await user.keyboard("{ArrowDown}");
+      expect(screen.getByRole("listbox")).toBeTruthy();
+      expect(input.getAttribute("aria-activedescendant")).toBeTruthy();
+
+      await user.keyboard("{Enter}");
+      await user.type(input, "Go{Enter}");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      await user.keyboard("{ArrowDown}");
+      expect(screen.queryByRole("listbox")).toBeNull();
+
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("merges aria-describedby with Field and respects Fieldset disabled", () => {
+    render(
+      <Fieldset disabled>
+        <Field>
+          <Field.Label>Tags</Field.Label>
+          <TagInput aria-describedby="custom-hint" />
+          <Field.Description>Field description</Field.Description>
+          <span id="custom-hint">Custom hint</span>
+        </Field>
+      </Fieldset>,
+    );
+
+    const input = screen.getByRole("textbox", {
+      name: "Tags",
+    }) as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+    const describedBy = input.getAttribute("aria-describedby") ?? "";
+    expect(describedBy).toContain("custom-hint");
+    expect(describedBy).toContain(screen.getByText("Field description").id);
   });
 });

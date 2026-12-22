@@ -11,12 +11,13 @@ import {
   useDialogPortalContainer,
   usePortalActivity,
 } from "../dialog/use-dialog-portal-container.js";
+import type { ChangeEventDetails } from "../shared/change-event-details.js";
 import styles from "./preview-card.module.css";
 
 export interface PreviewCardRootProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, eventDetails?: ChangeEventDetails) => void;
   children?: ReactNode;
 }
 
@@ -30,14 +31,14 @@ function PreviewCardRoot({
   return (
     <PortalActivityContext.Provider value={activity.active}>
       <BasePreviewCard.Root
+        {...rest}
         open={open}
         defaultOpen={defaultOpen}
-        onOpenChange={(next) => {
-          activity.onOpenChange(next);
-          onOpenChange?.(next);
+        onOpenChange={(next, eventDetails) => {
+          onOpenChange?.(next, eventDetails);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
-        {...rest}
       />
     </PortalActivityContext.Provider>
   );
@@ -52,11 +53,21 @@ export interface PreviewCardTriggerProps
   children?: ReactNode;
 }
 
-function PreviewCardTrigger({ className, ...rest }: PreviewCardTriggerProps) {
+function PreviewCardTrigger({
+  render,
+  className,
+  ...rest
+}: PreviewCardTriggerProps) {
+  const classes = render
+    ? className
+    : className
+      ? `${styles.trigger} ${className}`
+      : styles.trigger;
   return (
     <BasePreviewCard.Trigger
       data-slot="preview-card-trigger"
-      className={className ? `${styles.trigger} ${className}` : styles.trigger}
+      render={render}
+      className={classes}
       {...rest}
     />
   );

@@ -7,9 +7,19 @@ import type {
   Ref,
 } from "react";
 import { useEffect, useRef, useState } from "react";
-import { useI18nMessages } from "../designed-provider/i18n-provider.js";
+import {
+  useI18nMessage,
+  useI18nMessages,
+} from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
+import { useMergedRefs } from "../shared/merge-refs.js";
 import styles from "./file-upload.module.css";
 
 export interface FileUploadProps
@@ -83,7 +93,7 @@ export function FileUpload({
   disabled,
   multiple,
   accept,
-  prompt = "Choose files or drag and drop",
+  prompt,
   hint,
   getRemoveLabel,
   renderItem,
@@ -96,6 +106,12 @@ export function FileUpload({
   const UploadZoneIcon = useIconOverride("upload", UploadIcon);
   const RemoveIcon = useIconOverride("close", CloseIcon);
   const messages = useI18nMessages();
+  const defaultPrompt = useI18nMessage(
+    "chooseFiles",
+    undefined,
+    "Choose files or drag and drop",
+  );
+  const resolvedPrompt = prompt !== undefined ? prompt : defaultPrompt;
   const dictGetRemoveLabel = messages.getRemoveLabel;
   const resolvedGetRemoveLabel =
     getRemoveLabel ??
@@ -103,11 +119,13 @@ export function FileUpload({
       ? (file: File) => dictGetRemoveLabel(file.name)
       : (file: File) => `Remove ${file.name}`);
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const resolvedId = useFieldControlId(id);
-  const resolvedDisabled = disabled ?? field?.disabled ?? false;
+  const resolvedDisabled = disabled ?? field?.disabled ?? fieldsetDisabled;
   const [internalFiles, setInternalFiles] = useState<File[]>(defaultFiles);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const mergedInputRef = useMergedRefs(inputRef, ref);
 
   const currentFiles = files ?? internalFiles;
   const resolvedInvalid = invalid ?? field?.invalid ?? false;
@@ -117,28 +135,31 @@ export function FileUpload({
     syncInputFiles(inputRef.current, currentFiles);
   }, [currentFiles]);
 
-  function assignRefs(node: HTMLInputElement | null) {
-    inputRef.current = node;
-    if (typeof ref === "function") {
-      ref(node);
-    } else if (ref) {
-      ref.current = node;
-    }
-  }
-
   function updateFiles(next: File[]) {
-    syncInputFiles(inputRef.current, next);
     if (files === undefined) {
+      syncInputFiles(inputRef.current, next);
       setInternalFiles(next);
     }
     onFilesChange?.(next);
   }
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
-    const selected = Array.from(event.target.files ?? []);
-    if (selected.length === 0) return;
+    const allSelected = Array.from(event.target.files ?? []);
+    if (allSelected.length === 0) return;
+    const accepted = allSelected.filter((file) => matchesAccept(file, accept));
+    const rejected = allSelected.filter((file) => !matchesAccept(file, accept));
+    if (rejected.length > 0) {
+      onFilesRejected?.(rejected);
+    }
+    if (accepted.length === 0) {
+      syncInputFiles(inputRef.current, currentFiles);
+      return;
+    }
+    if (files !== undefined) {
+      syncInputFiles(inputRef.current, currentFiles);
+    }
     updateFiles(
-      multiple ? [...currentFiles, ...selected] : selected.slice(0, 1),
+      multiple ? [...currentFiles, ...accepted] : accepted.slice(0, 1),
     );
   }
 
@@ -148,7 +169,10 @@ export function FileUpload({
     setDragging(true);
   }
 
-  function handleDragLeave() {
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      return;
+    }
     setDragging(false);
   }
 
@@ -184,13 +208,16 @@ export function FileUpload({
         onDrop={handleDrop}
       >
         <input
-          ref={assignRefs}
+          ref={mergedInputRef}
           type="file"
           id={resolvedId}
           accept={accept}
           multiple={multiple}
           disabled={resolvedDisabled}
-          aria-describedby={ariaDescribedBy ?? field?.describedBy}
+          aria-describedby={mergeAriaDescribedBy(
+            ariaDescribedBy,
+            field?.describedBy,
+          )}
           aria-invalid={ariaInvalid ?? (resolvedInvalid || undefined)}
           onChange={handleChange}
           className={styles.input}
@@ -198,9 +225,9 @@ export function FileUpload({
         />
         <UploadZoneIcon aria-hidden className={styles.uploadIcon} />
         <p data-slot="file-upload-prompt" className={styles.prompt}>
-          {prompt}
+          {resolvedPrompt}
         </p>
-        {hint ? (
+        {hasRenderableContent(hint) ? (
           <p data-slot="file-upload-hint" className={styles.hint}>
             {hint}
           </p>
@@ -210,7 +237,7 @@ export function FileUpload({
         <ul data-slot="file-upload-list" className={styles.list}>
           {currentFiles.map((file, index) => (
             <li
-              key={`${file.name}-${file.size}-${file.lastModified}`}
+              key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
               data-slot="file-upload-item"
               className={styles.item}
             >

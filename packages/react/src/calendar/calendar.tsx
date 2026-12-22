@@ -1,8 +1,12 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@ktjn/designed-icons";
 import type { HTMLAttributes, KeyboardEvent, Ref } from "react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useI18nMessage } from "../designed-provider/i18n-provider.js";
+import { useMemo, useRef, useState } from "react";
+import {
+  useI18nMessage,
+  useLocale,
+} from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import styles from "./calendar.module.css";
 
 export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -161,6 +165,19 @@ function buildMonthGrid(
   return weeks;
 }
 
+function isElementRtl(element: HTMLElement): boolean {
+  const dirNode = element.closest("[dir]");
+  if (dirNode) {
+    const dir = dirNode.getAttribute("dir")?.toLowerCase();
+    if (dir === "rtl") return true;
+    if (dir === "ltr") return false;
+  }
+  if (typeof getComputedStyle === "function") {
+    return getComputedStyle(element).direction === "rtl";
+  }
+  return false;
+}
+
 export function Calendar({
   ref,
   mode = "single",
@@ -184,6 +201,8 @@ export function Calendar({
   className,
   ...rest
 }: CalendarProps) {
+  const contextLocale = useLocale();
+  const resolvedLocale = locale ?? contextLocale;
   const PreviousIcon = useIconOverride("chevronLeft", ChevronLeftIcon);
   const NextIcon = useIconOverride("chevronRight", ChevronRightIcon);
   const resolvedPreviousMonthLabel = useI18nMessage(
@@ -201,7 +220,8 @@ export function Calendar({
   const selectedIso = value ?? internalValue;
   const [internalRangeValue, setInternalRangeValue] =
     useState<CalendarRangeValue | null>(defaultRangeValue ?? null);
-  const currentRangeValue = rangeValue ?? internalRangeValue;
+  const currentRangeValue =
+    rangeValue !== undefined ? rangeValue : internalRangeValue;
   const [hoveredIso, setHoveredIso] = useState<string | null>(null);
   const initialDate = isRangeMode
     ? (parseIsoDate(currentRangeValue?.start) ?? getTodayUtc())
@@ -238,22 +258,37 @@ export function Calendar({
       setFocusedIso(formatIsoDate(parsed));
     }
   }
+  const rangeStartProp = rangeValue?.start;
+  const [prevRangeStart, setPrevRangeStart] = useState(rangeStartProp);
+  if (rangeStartProp !== prevRangeStart) {
+    setPrevRangeStart(rangeStartProp);
+    const parsed = parseIsoDate(rangeStartProp);
+    if (parsed) {
+      if (!isMonthControlled) {
+        setInternalView({
+          year: parsed.getUTCFullYear(),
+          month: parsed.getUTCMonth(),
+        });
+      }
+      setFocusedIso(formatIsoDate(parsed));
+    }
+  }
   const buttonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const pendingFocusIso = useRef<string | null>(null);
 
   const resolvedWeekStartsOn = useMemo(
-    () => resolveWeekStartsOn(locale, weekStartsOn),
-    [locale, weekStartsOn],
+    () => resolveWeekStartsOn(resolvedLocale, weekStartsOn),
+    [resolvedLocale, weekStartsOn],
   );
 
   const monthFormatter = useMemo(
     () =>
-      new Intl.DateTimeFormat(locale, {
+      new Intl.DateTimeFormat(resolvedLocale, {
         month: "long",
         year: "numeric",
         timeZone: "UTC",
       }),
-    [locale],
+    [resolvedLocale],
   );
 
   const dayFormatter = useMemo(
@@ -266,15 +301,19 @@ export function Calendar({
   );
 
   const weekdayLabels = useMemo(() => {
-    const formatter = new Intl.DateTimeFormat(locale, {
+    const formatter = new Intl.DateTimeFormat(resolvedLocale, {
       weekday: "short",
       timeZone: "UTC",
     });
     const sunday = new Date(Date.UTC(2026, 0, 4));
-    return Array.from({ length: 7 }, (_, index) =>
-      formatter.format(addDays(sunday, (resolvedWeekStartsOn + index) % 7)),
-    );
-  }, [locale, resolvedWeekStartsOn]);
+    return Array.from({ length: 7 }, (_, index) => {
+      const weekdayIndex = (resolvedWeekStartsOn + index) % 7;
+      return {
+        weekdayIndex,
+        label: formatter.format(addDays(sunday, weekdayIndex)),
+      };
+    });
+  }, [resolvedLocale, resolvedWeekStartsOn]);
 
   const weeks = useMemo(
     () => buildMonthGrid(view.year, view.month, resolvedWeekStartsOn),
@@ -313,16 +352,21 @@ export function Calendar({
     return firstEnabledInGrid ? formatIsoDate(firstEnabledInGrid) : focusedIso;
   })();
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const iso = pendingFocusIso.current;
-    pendingFocusIso.current = null;
+    if (!iso) return;
     if (iso === effectiveFocusedIso) {
-      buttonRefs.current.get(iso)?.focus();
+      const target = buttonRefs.current.get(iso);
+      if (target) {
+        pendingFocusIso.current = null;
+        target.focus();
+      }
     }
   });
 
   function selectDate(iso: string) {
     if (isDisabledDate(iso)) return;
+    pendingFocusIso.current = null;
     if (value === undefined) {
       setInternalValue(iso);
     }
@@ -332,6 +376,7 @@ export function Calendar({
 
   function selectRangeDate(iso: string) {
     if (isDisabledDate(iso)) return;
+    pendingFocusIso.current = null;
     const current = currentRangeValue;
     const next: CalendarRangeValue =
       !current || current.end
@@ -385,13 +430,23 @@ export function Calendar({
     );
   }
 
+  const isAtMinMonth = view.year < 100 || (view.year === 100 && view.month === 0);
+  const isAtMaxMonth =
+    view.year > 9999 || (view.year === 9999 && view.month === 11);
+
   function shiftMonth(delta: number) {
     const nextView = addMonths(view.year, view.month, delta);
+    if (nextView.year < 100 || nextView.year > 9999) {
+      return;
+    }
+    pendingFocusIso.current = null;
     setView(nextView);
-    const currentFocused =
-      parseIsoDate(focusedIso) ?? new Date(Date.UTC(view.year, view.month, 1));
-    const shifted = addMonthsClamped(currentFocused, delta);
-    setFocusedIso(formatIsoDate(shifted));
+    if (!isMonthControlled) {
+      const currentFocused =
+        parseIsoDate(focusedIso) ?? new Date(Date.UTC(view.year, view.month, 1));
+      const shifted = addMonthsClamped(currentFocused, delta);
+      setFocusedIso(formatIsoDate(shifted));
+    }
   }
 
   function handleDayKeyDown(
@@ -399,14 +454,15 @@ export function Calendar({
     date: Date,
   ) {
     let next: Date | null;
+    const horizontalStep = isElementRtl(event.currentTarget) ? -1 : 1;
     const offsetFromWeekStart =
       (date.getUTCDay() - resolvedWeekStartsOn + 7) % 7;
     switch (event.key) {
       case "ArrowLeft":
-        next = findNextEnabledDate(date, -1);
+        next = findNextEnabledDate(date, -horizontalStep);
         break;
       case "ArrowRight":
-        next = findNextEnabledDate(date, 1);
+        next = findNextEnabledDate(date, horizontalStep);
         break;
       case "ArrowUp":
         next = findNextEnabledDate(date, -7);
@@ -443,7 +499,7 @@ export function Calendar({
           data-slot="calendar-previous"
           className={styles.navButton}
           aria-label={resolvedPreviousMonthLabel}
-          disabled={disabled}
+          disabled={disabled || isAtMinMonth}
           onClick={() => shiftMonth(-1)}
         >
           <PreviousIcon aria-hidden />
@@ -460,7 +516,7 @@ export function Calendar({
           data-slot="calendar-next"
           className={styles.navButton}
           aria-label={resolvedNextMonthLabel}
-          disabled={disabled}
+          disabled={disabled || isAtMaxMonth}
           onClick={() => shiftMonth(1)}
         >
           <NextIcon aria-hidden />
@@ -470,12 +526,13 @@ export function Calendar({
         data-slot="calendar-grid"
         className={styles.grid}
         aria-label={monthTitle}
+        onMouseLeave={() => setHoveredIso(null)}
       >
         <thead>
           <tr>
-            {weekdayLabels.map((label) => (
+            {weekdayLabels.map(({ weekdayIndex, label }) => (
               <th
-                key={label}
+                key={weekdayIndex}
                 scope="col"
                 data-slot="calendar-weekday"
                 className={styles.weekday}
@@ -499,9 +556,6 @@ export function Calendar({
                 const rangeEnd = isRangeMode && currentRangeValue?.end;
                 const previewEnd =
                   isRangeMode && rangeStart && !rangeEnd ? hoveredIso : null;
-                // ISO date strings, not numbers -- Math.min/Math.max would
-                // coerce them to NaN, so an explicit string comparison is
-                // required here.
                 const rangeLow =
                   rangeStart && previewEnd
                     ? // biome-ignore lint/complexity/useMathMinMax: operands are ISO date strings, not numbers
@@ -516,12 +570,14 @@ export function Calendar({
                       ? rangeStart
                       : previewEnd
                     : rangeEnd;
+                const hasMultiDayRange = Boolean(
+                  rangeLow && rangeHigh && rangeLow !== rangeHigh,
+                );
                 const isRangeStart = isRangeMode && iso === rangeLow;
                 const isRangeEnd = isRangeMode && iso === rangeHigh;
                 const inRange =
                   isRangeMode &&
-                  Boolean(rangeLow) &&
-                  Boolean(rangeHigh) &&
+                  hasMultiDayRange &&
                   iso > (rangeLow ?? "") &&
                   iso < (rangeHigh ?? "");
                 const selected = isRangeMode
@@ -552,8 +608,12 @@ export function Calendar({
                       disabled={dayDisabled}
                       data-selected={selected ? "" : undefined}
                       data-outside={outside ? "" : undefined}
-                      data-range-start={isRangeStart ? "" : undefined}
-                      data-range-end={isRangeEnd ? "" : undefined}
+                      data-range-start={
+                        hasMultiDayRange && isRangeStart ? "" : undefined
+                      }
+                      data-range-end={
+                        hasMultiDayRange && isRangeEnd ? "" : undefined
+                      }
                       data-in-range={inRange ? "" : undefined}
                       onClick={() =>
                         isRangeMode ? selectRangeDate(iso) : selectDate(iso)

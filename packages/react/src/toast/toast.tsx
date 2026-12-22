@@ -5,6 +5,7 @@ import { useCallback, useMemo } from "react";
 import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import { useDialogPortalContainer } from "../dialog/use-dialog-portal-container.js";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
 import styles from "./toast.module.css";
 
 export type ToastVariant =
@@ -66,6 +67,7 @@ export interface ToastProviderProps {
   timeout?: number;
   limit?: number;
   dismissLabel?: string;
+  viewportLabel?: string;
   position?: ToastPosition;
   className?: string;
 }
@@ -84,8 +86,10 @@ function toToastManagerOptions<
 >({ variant, icon, action, ...rest }: T) {
   return {
     ...rest,
-    type: variant,
-    data: action || icon ? { action, icon } : undefined,
+    ...(variant !== undefined ? { type: variant } : {}),
+    ...(icon !== undefined || action !== undefined
+      ? { data: { action, icon } }
+      : {}),
   };
 }
 
@@ -103,19 +107,23 @@ function ToastList({ dismissLabel }: { dismissLabel: string }) {
           className={styles.toast}
         >
           <div data-slot="toast-main" className={styles.main}>
-            {toast.data?.icon ? (
-              <div data-slot="toast-icon" className={styles.icon}>
-                {toast.data.icon}
+            {hasRenderableContent(toast.data?.icon) ? (
+              <div
+                data-slot="toast-icon"
+                aria-hidden="true"
+                className={styles.icon}
+              >
+                {toast.data?.icon}
               </div>
             ) : null}
             <BaseToast.Content data-slot="toast-body" className={styles.body}>
-              {toast.title ? (
+              {hasRenderableContent(toast.title) ? (
                 <BaseToast.Title
                   data-slot="toast-title"
                   className={styles.title}
                 />
               ) : null}
-              {toast.description ? (
+              {hasRenderableContent(toast.description) ? (
                 <BaseToast.Description
                   data-slot="toast-description"
                   className={styles.description}
@@ -150,15 +158,16 @@ function ToastList({ dismissLabel }: { dismissLabel: string }) {
 
 function ToastPortal({
   dismissLabel,
+  viewportLabel,
   position,
   className,
 }: {
   dismissLabel: string;
+  viewportLabel: string;
   position: ToastPosition;
   className?: string;
 }) {
-  const { toasts } = BaseToast.useToastManager<ToastItemData>();
-  const { container, scopeRef } = useDialogPortalContainer(toasts.length > 0);
+  const { container, scopeRef } = useDialogPortalContainer(true);
 
   return (
     <>
@@ -167,6 +176,7 @@ function ToastPortal({
         <BaseToast.Viewport
           data-slot="toast-viewport"
           data-position={position}
+          aria-label={viewportLabel}
           className={
             className ? `${styles.viewport} ${className}` : styles.viewport
           }
@@ -183,6 +193,7 @@ function ToastProvider({
   timeout = 5000,
   limit = 3,
   dismissLabel,
+  viewportLabel,
   position = "bottom-end",
   className,
 }: ToastProviderProps) {
@@ -191,11 +202,17 @@ function ToastProvider({
     dismissLabel,
     "Dismiss",
   );
+  const resolvedViewportLabel = useI18nMessage(
+    "notifications",
+    viewportLabel,
+    "Notifications",
+  );
   return (
     <BaseToast.Provider timeout={timeout} limit={limit}>
       {children}
       <ToastPortal
         dismissLabel={resolvedDismissLabel}
+        viewportLabel={resolvedViewportLabel}
         position={position}
         className={className}
       />
@@ -213,7 +230,26 @@ export function useToast(): UseToastResult {
 
   const update = useCallback(
     (id: string, options: ToastUpdateOptions) => {
-      manager.update(id, toToastManagerOptions(options));
+      manager.update(id, (prevToast) => {
+        const { variant, icon, action, ...rest } = options;
+        const hasVariant = "variant" in options && variant !== undefined;
+        const hasIcon = "icon" in options;
+        const hasAction = "action" in options;
+        const nextData: ToastItemData = {
+          ...prevToast.data,
+          ...(hasIcon ? { icon } : {}),
+          ...(hasAction ? { action } : {}),
+        };
+        const hasData =
+          nextData.icon !== undefined || nextData.action !== undefined;
+        return {
+          ...rest,
+          ...(hasVariant ? { type: variant } : {}),
+          ...(hasIcon || hasAction
+            ? { data: hasData ? nextData : undefined }
+            : {}),
+        };
+      });
     },
     [manager],
   );

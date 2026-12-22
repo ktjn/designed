@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { RelativeTime } from "./relative-time";
 
 const FIXED_NOW = new Date("2026-06-15T12:00:00.000Z");
@@ -422,6 +423,55 @@ describe("RelativeTime", () => {
     expect(ref.current?.tagName).toBe("TIME");
     expect(ref.current?.classList.contains("custom-time")).toBe(true);
     expect(ref.current?.id).toBe("updated-at");
+  });
+
+  it("uses locale from I18nProvider, keeps refreshing when now is invalid, and refreshes currentTime when date changes without refreshInterval", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-15T12:00:00.000Z"));
+
+    const yesterday = new Date("2026-06-14T12:00:00.000Z");
+    const { rerender } = render(
+      <I18nProvider messages={{ locale: "sv-SE" }}>
+        <RelativeTime date={yesterday} now={FIXED_NOW} data-testid="rt" />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId("rt").textContent).toBe(
+      new Intl.RelativeTimeFormat("sv-SE", {
+        style: "long",
+        numeric: "auto",
+      }).format(-1, "day"),
+    );
+
+    rerender(
+      <RelativeTime
+        date="2026-06-15T11:59:30.000Z"
+        now={new Date("invalid")}
+        locale="en-US"
+        refreshInterval={10_000}
+        data-testid="rt"
+      />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByTestId("rt").textContent).toBe("1 minute ago");
+
+    rerender(
+      <RelativeTime
+        date="2026-06-15T12:00:00.000Z"
+        locale="en-US"
+        data-testid="rt"
+      />,
+    );
+    vi.setSystemTime(new Date("2026-06-15T12:05:00.000Z"));
+    rerender(
+      <RelativeTime
+        date="2026-06-15T12:04:00.000Z"
+        locale="en-US"
+        data-testid="rt"
+      />,
+    );
+    expect(screen.getByTestId("rt").textContent).toBe("1 minute ago");
   });
 
   it("has no automatically detectable accessibility violations", async () => {

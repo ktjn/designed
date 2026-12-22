@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRef, StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { Resizable } from "./resizable";
 
 describe("Resizable", () => {
@@ -930,5 +931,88 @@ describe("Resizable", () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it("ignores non-positive or NaN step, resets sizes and pre-collapse memory across dynamic panel count roundtrips, falls back to window pointer listeners, and uses I18nProvider label", async () => {
+    const user = userEvent.setup();
+    const onLayout = vi.fn();
+
+    const { container, rerender } = render(
+      <I18nProvider messages={{ resizePanel: "Bereich anpassen" }}>
+        <Resizable onLayout={onLayout}>
+          <Resizable.Panel defaultSize={40} collapsible>
+            A
+          </Resizable.Panel>
+          <Resizable.Handle step={0} />
+          <Resizable.Panel defaultSize={60}>B</Resizable.Panel>
+        </Resizable>
+      </I18nProvider>,
+    );
+
+    const separator = screen.getByRole("separator", {
+      name: "Bereich anpassen",
+    });
+    separator.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(separator.getAttribute("aria-valuenow")).toBe("40");
+    expect(onLayout).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+    expect(separator.getAttribute("aria-valuenow")).toBe("0");
+
+    rerender(
+      <Resizable onLayout={onLayout}>
+        <Resizable.Panel defaultSize={20}>A</Resizable.Panel>
+        <Resizable.Handle aria-label="First" />
+        <Resizable.Panel defaultSize={30}>B</Resizable.Panel>
+        <Resizable.Handle aria-label="Second" />
+        <Resizable.Panel defaultSize={50}>C</Resizable.Panel>
+      </Resizable>,
+    );
+
+    rerender(
+      <Resizable onLayout={onLayout}>
+        <Resizable.Panel defaultSize={30} collapsible>
+          A
+        </Resizable.Panel>
+        <Resizable.Handle />
+        <Resizable.Panel defaultSize={70}>B</Resizable.Panel>
+      </Resizable>,
+    );
+
+    const panels = container.querySelectorAll<HTMLElement>(
+      '[data-slot="resizable-panel"]',
+    );
+    expect(panels[0]?.style.flexBasis).toBe("30%");
+    expect(panels[1]?.style.flexBasis).toBe("70%");
+
+    const root = container.querySelector<HTMLElement>('[data-slot="resizable"]');
+    if (!root) {
+      throw new Error("Expected resizable root");
+    }
+    vi.spyOn(root, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1000,
+      bottom: 400,
+      width: 1000,
+      height: 400,
+      toJSON: () => ({}),
+    });
+
+    const handle = screen.getByRole("separator", { name: "Resize panel" });
+    Object.defineProperty(handle, "setPointerCapture", {
+      configurable: true,
+      value: () => {
+        throw new Error("capture failed");
+      },
+    });
+    fireEvent.pointerDown(handle, { pointerId: 7, clientX: 300, button: 0 });
+    fireEvent.pointerMove(window, { pointerId: 7, clientX: 450 });
+    expect(handle.getAttribute("aria-valuenow")).toBe("45");
+    fireEvent.pointerUp(window, { pointerId: 7, clientX: 450 });
+    expect(handle.hasAttribute("data-dragging")).toBe(false);
   });
 });

@@ -129,4 +129,25 @@ describe("Accordion", () => {
     const { container } = render(<BasicAccordion />);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it("omits default trigger styles when a custom render element is supplied", () => {
+    render(
+      <Accordion>
+        <Accordion.Item value="a">
+          <Accordion.Trigger
+            render={
+              <button type="button" className="custom-accordion-trigger">
+                Custom Section
+              </button>
+            }
+          />
+          <Accordion.Panel>Content A</Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Custom Section" }).className,
+    ).toBe("custom-accordion-trigger");
+  });
 });

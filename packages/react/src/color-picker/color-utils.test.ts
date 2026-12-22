@@ -8,17 +8,31 @@ describe("isValidColor", () => {
     "#ff0000aa",
     "rgb(255, 0, 0)",
     "rgba(255, 0, 0, 0.5)",
+    "rgba(255, 0, 0, 1.0)",
+    "rgba(255, 0, 0, 0.0)",
     "hsl(0, 100%, 50%)",
+    "hsl(360, 0%, 100%)",
   ])("accepts %s", (value) => {
     expect(isValidColor(value)).toBe(true);
   });
 
-  it.each(["", "not-a-color", "#ff00", "rgb(255, 0)", "red"])(
-    "rejects %s",
-    (value) => {
-      expect(isValidColor(value)).toBe(false);
-    },
-  );
+  it.each([
+    "",
+    "not-a-color",
+    "#ff00",
+    "rgb(255, 0)",
+    "red",
+    "rgb(256, 0, 0)",
+    "rgb(999, 0, 0)",
+    "rgba(255, 0, 0, 1.5)",
+    "rgba(256, 0, 0, 0.5)",
+    "hsl(361, 50%, 50%)",
+    "hsl(120, 101%, 50%)",
+    "hsl(120, 50%, 101%)",
+  ])("rejects %s", (value) => {
+    expect(isValidColor(value)).toBe(false);
+    expect(normalizeToHex(value)).toBeNull();
+  });
 });
 
 describe("normalizeToHex", () => {

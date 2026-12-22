@@ -22,11 +22,19 @@
   overflow-x: auto;
   box-sizing: border-box;
   padding: var(--ds-space-stack-md);
-  padding-inline-end: 2.5rem;
   color: var(--ds-color-foreground-default);
   background: var(--ds-color-background-subtle);
   border: 1px solid var(--ds-color-border-default);
   border-radius: var(--ds-radius-surface);
+}
+
+.pre[data-copyable] {
+  padding-inline-end: 2.5rem;
+}
+
+.pre:focus-visible {
+  outline: 2px solid var(--ds-color-border-focus);
+  outline-offset: 2px;
 }
 
 .copyButton {
@@ -65,5 +73,9 @@
   .pre,
   .copyButton {
     border-color: CanvasText;
+  }
+
+  .copyButton:focus-visible {
+    outline-color: Highlight;
   }
 }

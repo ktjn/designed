@@ -68,17 +68,22 @@ export interface AccordionTriggerProps
 }
 
 function AccordionTrigger({
+  render,
   className,
   children,
   ...rest
 }: AccordionTriggerProps) {
+  const classes = render
+    ? className
+    : className
+      ? `${styles.trigger} ${className}`
+      : styles.trigger;
   return (
     <BaseAccordion.Header>
       <BaseAccordion.Trigger
         data-slot="accordion-trigger"
-        className={
-          className ? `${styles.trigger} ${className}` : styles.trigger
-        }
+        render={render}
+        className={classes}
         {...rest}
       >
         {children}

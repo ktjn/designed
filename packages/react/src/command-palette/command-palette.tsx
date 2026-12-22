@@ -1,6 +1,7 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { CloseIcon, SearchIcon } from "@ktjn/designed-icons";
 import {
+  Fragment,
   type HTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
@@ -9,6 +10,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useI18nMessage } from "../designed-provider/i18n-provider.js";
@@ -85,9 +87,9 @@ export function CommandPalette<
   filter,
   renderItem,
   onSelect,
-  title = "Command palette",
-  placeholder = "Type a command or search...",
-  searchLabel = "Search commands",
+  title,
+  placeholder,
+  searchLabel,
   emptyMessage,
   status,
   getResultsAnnouncement,
@@ -98,6 +100,21 @@ export function CommandPalette<
 }: CommandPaletteProps<Item>) {
   const SearchFieldIcon = useIconOverride("search", SearchIcon);
   const CloseButtonIcon = useIconOverride("close", CloseIcon);
+  const resolvedTitle = useI18nMessage(
+    "commandPalette",
+    title,
+    "Command palette",
+  );
+  const resolvedPlaceholder = useI18nMessage(
+    "commandPalettePlaceholder",
+    placeholder,
+    "Type a command or search...",
+  );
+  const resolvedSearchLabel = useI18nMessage(
+    "searchCommands",
+    searchLabel,
+    "Search commands",
+  );
   const resolvedEmptyMessage = useI18nMessage(
     "empty",
     emptyMessage,
@@ -108,22 +125,28 @@ export function CommandPalette<
   const [uncontrolledQuery, setUncontrolledQuery] = useState("");
   const [activeId, setActiveId] = useState<string>();
   const listboxId = useId();
+  const optionRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const isControlled = open !== undefined;
   const currentOpen = isControlled ? open : uncontrolledOpen;
   const query = controlledQuery ?? uncontrolledQuery;
-  const [prevOpen, setPrevOpen] = useState(currentOpen);
-  const [prevQuery, setPrevQuery] = useState(query);
-  if (currentOpen !== prevOpen) {
-    setPrevOpen(currentOpen);
-    if (!currentOpen) {
+  const wasOpenRef = useRef(currentOpen);
+  const onQueryChangeRef = useRef(onQueryChange);
+  onQueryChangeRef.current = onQueryChange;
+
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = currentOpen;
+    if (wasOpen && !currentOpen) {
       setUncontrolledQuery("");
       setActiveId(undefined);
       if (controlledQuery === undefined) {
-        onQueryChange?.("");
+        onQueryChangeRef.current?.("");
       }
     }
-  }
+  }, [currentOpen, controlledQuery]);
+
+  const [prevQuery, setPrevQuery] = useState(query);
   if (query !== prevQuery) {
     setPrevQuery(query);
     setActiveId(undefined);
@@ -146,7 +169,14 @@ export function CommandPalette<
       return;
     }
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if (
+        !event.defaultPrevented &&
+        !event.isComposing &&
+        !event.altKey &&
+        !event.shiftKey &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
         event.preventDefault();
         setOpen(!currentOpen);
       }
@@ -212,6 +242,7 @@ export function CommandPalette<
       const item = flatItems[candidate];
       if (item && !item.disabled) {
         setActiveId(item.id);
+        optionRefs.current.get(item.id)?.scrollIntoView?.({ block: "nearest" });
         return;
       }
     }
@@ -224,25 +255,54 @@ export function CommandPalette<
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       moveActive(-1);
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      const firstEnabled = flatItems.find((item) => !item.disabled);
-      if (firstEnabled) {
-        setActiveId(firstEnabled.id);
-      }
-    } else if (event.key === "End") {
-      event.preventDefault();
-      for (let idx = flatItems.length - 1; idx >= 0; idx -= 1) {
-        const item = flatItems[idx];
-        if (item && !item.disabled) {
-          setActiveId(item.id);
-          break;
-        }
-      }
     } else if (event.key === "Enter" && activeItem) {
       event.preventDefault();
       selectItem(activeItem);
     }
+  };
+
+  const renderOption = (item: Item) => {
+    const isActive = item.id === activeItem?.id;
+    return (
+      <div
+        key={item.id}
+        ref={(el) => {
+          if (el) optionRefs.current.set(item.id, el);
+          else optionRefs.current.delete(item.id);
+        }}
+        data-slot="command-palette-item"
+        id={`${listboxId}-${item.id}`}
+        role="option"
+        tabIndex={-1}
+        aria-selected={isActive}
+        aria-disabled={item.disabled || undefined}
+        data-active={isActive ? "true" : undefined}
+        className={styles.option}
+        onMouseEnter={() => {
+          if (!item.disabled) {
+            setActiveId(item.id);
+          }
+        }}
+        onClick={() => selectItem(item)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectItem(item);
+          }
+        }}
+      >
+        {renderItem ? (
+          renderItem(item)
+        ) : (
+          <>
+            <span>{item.label}</span>
+            {item.shortcut ? (
+              <kbd className={styles.shortcut}>{item.shortcut}</kbd>
+            ) : null}
+          </>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -250,9 +310,9 @@ export function CommandPalette<
       <span hidden ref={scopeRef} />
       <BaseDialog.Root
         open={currentOpen}
-        onOpenChange={(next) => {
-          activity.onOpenChange(next);
+        onOpenChange={(next, eventDetails) => {
           setOpen(next);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
       >
@@ -266,7 +326,7 @@ export function CommandPalette<
             {...rest}
           >
             <VisuallyHidden>
-              <BaseDialog.Title>{title}</BaseDialog.Title>
+              <BaseDialog.Title>{resolvedTitle}</BaseDialog.Title>
             </VisuallyHidden>
             <div className={styles.searchRow}>
               <SearchFieldIcon aria-hidden className={styles.searchIcon} />
@@ -277,12 +337,12 @@ export function CommandPalette<
                 aria-expanded={true}
                 aria-controls={listboxId}
                 aria-autocomplete="list"
-                aria-label={searchLabel}
+                aria-label={resolvedSearchLabel}
                 aria-activedescendant={
                   activeItem ? `${listboxId}-${activeItem.id}` : undefined
                 }
                 value={query}
-                placeholder={placeholder}
+                placeholder={resolvedPlaceholder}
                 className={styles.input}
                 onChange={(event) => {
                   const nextQuery = event.target.value;
@@ -318,62 +378,38 @@ export function CommandPalette<
               data-slot="command-palette-list"
               id={listboxId}
               role="listbox"
-              aria-label={title}
+              aria-label={resolvedTitle}
               className={styles.list}
             >
               {filteredItems.length === 0 && !status ? (
                 <div className={styles.empty}>{resolvedEmptyMessage}</div>
               ) : (
-                groupedSections.map(([group, groupItems]) => (
-                  <div key={group || "__ungrouped"} role="presentation">
-                    {group ? (
-                      <div className={styles.groupLabel} aria-hidden="true">
+                groupedSections.map(([group, groupItems], groupIndex) => {
+                  if (!group) {
+                    return (
+                      <Fragment key="__ungrouped">
+                        {groupItems.map(renderOption)}
+                      </Fragment>
+                    );
+                  }
+                  const groupLabelId = `${listboxId}-group-${groupIndex}`;
+                  return (
+                    <div
+                      key={group}
+                      role="group"
+                      aria-labelledby={groupLabelId}
+                    >
+                      <div
+                        id={groupLabelId}
+                        role="presentation"
+                        className={styles.groupLabel}
+                      >
                         {group}
                       </div>
-                    ) : null}
-                    {groupItems.map((item) => {
-                      const isActive = item.id === activeItem?.id;
-                      return (
-                        <div
-                          key={item.id}
-                          data-slot="command-palette-item"
-                          id={`${listboxId}-${item.id}`}
-                          role="option"
-                          tabIndex={-1}
-                          aria-selected={isActive}
-                          aria-disabled={item.disabled || undefined}
-                          data-active={isActive ? "true" : undefined}
-                          className={styles.option}
-                          onMouseEnter={() => {
-                            if (!item.disabled) {
-                              setActiveId(item.id);
-                            }
-                          }}
-                          onClick={() => selectItem(item)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter" || event.key === " ") {
-                              event.preventDefault();
-                              selectItem(item);
-                            }
-                          }}
-                        >
-                          {renderItem ? (
-                            renderItem(item)
-                          ) : (
-                            <>
-                              <span>{item.label}</span>
-                              {item.shortcut ? (
-                                <kbd className={styles.shortcut}>
-                                  {item.shortcut}
-                                </kbd>
-                              ) : null}
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))
+                      {groupItems.map(renderOption)}
+                    </div>
+                  );
+                })
               )}
             </div>
           </BaseDialog.Popup>

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Button } from "../button/button";
 import { Tooltip } from "./tooltip";
@@ -60,5 +60,32 @@ describe("Tooltip", () => {
         .getByRole("button", { name: "Save" })
         .getAttribute("aria-describedby"),
     ).toBe("hint-id");
+  });
+
+  it("does not leak portal scope host or dangling aria-describedby when open is canceled", () => {
+    render(
+      <div data-brand="editorial">
+        <Tooltip
+          delay={0}
+          content="Saves your changes"
+          onOpenChange={(next, eventDetails) => {
+            if (next) {
+              eventDetails?.cancel();
+            }
+          }}
+        >
+          <Button>Save</Button>
+        </Tooltip>
+      </div>,
+    );
+
+    const button = screen.getByRole("button", { name: "Save" });
+    fireEvent.focus(button);
+
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(button.getAttribute("aria-describedby")).toBeNull();
+    expect(
+      document.body.querySelector('[data-slot="portal-theme-scope"]'),
+    ).toBeNull();
   });
 });

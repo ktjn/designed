@@ -228,6 +228,43 @@ describe("TagGroup", () => {
     expect(itemRef.current?.dataset.slot).toBe("tag-group-item");
   });
 
+  it("does not hijack focus later when removal is cancelled or happens asynchronously after focus moved away", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <div>
+        <TagGroup aria-label="Tags" onRemove={vi.fn()}>
+          <TagGroup.Item key="a" value="a">
+            Alpha
+          </TagGroup.Item>
+          <TagGroup.Item key="b" value="b">
+            Beta
+          </TagGroup.Item>
+        </TagGroup>
+        <button type="button">Outside action</button>
+      </div>,
+    );
+
+    const removeA = screen.getByRole("button", { name: "Remove Alpha" });
+    await user.click(removeA);
+
+    const outside = screen.getByRole("button", { name: "Outside action" });
+    outside.focus();
+    expect(document.activeElement).toBe(outside);
+
+    rerender(
+      <div>
+        <TagGroup aria-label="Tags" onRemove={vi.fn()}>
+          <TagGroup.Item key="b" value="b">
+            Beta
+          </TagGroup.Item>
+        </TagGroup>
+        <button type="button">Outside action</button>
+      </div>,
+    );
+
+    expect(document.activeElement).toBe(outside);
+  });
+
   it("has no axe violations for removable and non-removable tags", async () => {
     const { container } = render(
       <TagGroup aria-label="Filters" onRemove={vi.fn()}>

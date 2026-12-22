@@ -4,6 +4,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@ktjn/designed-icons";
 import {
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
+  cloneElement,
   createContext,
   type HTMLAttributes,
   type MouseEventHandler,
@@ -11,13 +12,18 @@ import {
   type ReactNode,
   type Ref,
   useContext,
+  useId,
+  useMemo,
   useState,
 } from "react";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import {
   useDialogPortalContainer,
   usePortalActivity,
 } from "../dialog/use-dialog-portal-container.js";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import { VisuallyHidden } from "../visually-hidden/visually-hidden.js";
 import styles from "./sidebar.module.css";
 
@@ -29,7 +35,14 @@ export interface UseSidebarResult {
   setMobileOpen: (open: boolean) => void;
 }
 
+interface SidebarIdsContextValue {
+  sidebarId: string;
+  mobileSidebarId: string;
+  registerSidebarId: (id: string | undefined) => void;
+}
+
 const SidebarContext = createContext<UseSidebarResult | null>(null);
+const SidebarIdsContext = createContext<SidebarIdsContextValue | null>(null);
 
 export function useSidebar(): UseSidebarResult {
   const ctx = useContext(SidebarContext);
@@ -61,6 +74,9 @@ function SidebarProvider({
   children,
   ...rest
 }: SidebarProviderProps) {
+  const generatedSidebarId = useId();
+  const mobileSidebarId = useId();
+  const [customSidebarId, setCustomSidebarId] = useState<string | undefined>();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const [uncontrolledMobileOpen, setUncontrolledMobileOpen] =
     useState(defaultMobileOpen);
@@ -82,27 +98,39 @@ function SidebarProvider({
     onMobileOpenChange?.(next);
   };
 
+  const sidebarId = customSidebarId ?? generatedSidebarId;
+  const idsContextValue = useMemo(
+    () => ({
+      sidebarId,
+      mobileSidebarId,
+      registerSidebarId: setCustomSidebarId,
+    }),
+    [sidebarId, mobileSidebarId],
+  );
+
   const classes = [styles.shell, className].filter(Boolean).join(" ");
 
   return (
-    <SidebarContext.Provider
-      value={{
-        open: currentOpen,
-        setOpen,
-        toggle: () => setOpen(!currentOpen),
-        mobileOpen: currentMobileOpen,
-        setMobileOpen,
-      }}
-    >
-      <div
-        data-slot="sidebar-provider"
-        data-state={currentOpen ? "expanded" : "collapsed"}
-        className={classes}
-        {...rest}
+    <SidebarIdsContext.Provider value={idsContextValue}>
+      <SidebarContext.Provider
+        value={{
+          open: currentOpen,
+          setOpen,
+          toggle: () => setOpen(!currentOpen),
+          mobileOpen: currentMobileOpen,
+          setMobileOpen,
+        }}
       >
-        {children}
-      </div>
-    </SidebarContext.Provider>
+        <div
+          data-slot="sidebar-provider"
+          data-state={currentOpen ? "expanded" : "collapsed"}
+          className={classes}
+          {...rest}
+        >
+          {children}
+        </div>
+      </SidebarContext.Provider>
+    </SidebarIdsContext.Provider>
   );
 }
 
@@ -113,26 +141,44 @@ export interface SidebarRootProps extends HTMLAttributes<HTMLElement> {
 }
 
 function SidebarRoot({
-  mobileTitle = "Navigation",
+  id,
+  mobileTitle,
   className,
   children,
   ...rest
 }: SidebarRootProps) {
   const { open, mobileOpen, setMobileOpen } = useSidebar();
+  const ids = useContext(SidebarIdsContext);
+  const resolvedMobileTitle = useI18nMessage(
+    "navigation",
+    mobileTitle,
+    "Navigation",
+  );
   const activity = usePortalActivity(mobileOpen);
   const { container, scopeRef } = useDialogPortalContainer(activity.active);
   const classes = [styles.sidebar, className].filter(Boolean).join(" ");
 
+  const registerSidebarId = ids?.registerSidebarId;
+  useIsomorphicLayoutEffect(() => {
+    registerSidebarId?.(id);
+    return () => {
+      registerSidebarId?.(undefined);
+    };
+  }, [id, registerSidebarId]);
+
+  const resolvedId = id ?? ids?.sidebarId;
+
   return (
     <>
       <aside
+        id={resolvedId}
         data-slot="sidebar"
         data-state={open ? "expanded" : "collapsed"}
         inert={!open || undefined}
         className={classes}
         {...rest}
       >
-        {children}
+        {mobileOpen ? null : children}
       </aside>
       <span hidden ref={scopeRef} />
       <BaseDialog.Root
@@ -146,11 +192,12 @@ function SidebarRoot({
         <BaseDialog.Portal container={container}>
           <BaseDialog.Backdrop className={styles.mobileBackdrop} />
           <BaseDialog.Popup
+            id={ids?.mobileSidebarId}
             data-slot="sidebar-mobile"
             className={styles.mobilePopup}
           >
             <VisuallyHidden>
-              <BaseDialog.Title>{mobileTitle}</BaseDialog.Title>
+              <BaseDialog.Title>{resolvedMobileTitle}</BaseDialog.Title>
             </VisuallyHidden>
             {children}
           </BaseDialog.Popup>
@@ -281,15 +328,25 @@ function SidebarItem({
       <span>{children}</span>
     </>
   );
+  const resolvedRender =
+    render && disabled
+      ? cloneElement(render as ReactElement<{ href?: string }>, {
+          href: undefined,
+        })
+      : render;
   const composedItem = useRender({
-    enabled: Boolean(render),
+    enabled: Boolean(resolvedRender),
     ref: ref as Ref<HTMLElement> | undefined,
-    render,
+    render: resolvedRender,
     props: {
       "data-slot": "sidebar-item",
       "data-active": active ? "true" : undefined,
       ...rest,
-      ...(href !== undefined && { href }),
+      ...(disabled
+        ? { href: undefined }
+        : href !== undefined
+          ? { href }
+          : {}),
       ...(target !== undefined && { target }),
       ...(rel !== undefined && { rel }),
       ...(nativeButton && { type, disabled }),
@@ -297,11 +354,17 @@ function SidebarItem({
       "aria-current": active ? "page" : rest["aria-current"],
       className: classes,
       children: content,
-      onClick,
-      onClickCapture: disabled
-        ? (event: React.MouseEvent) => {
+      onClick: disabled
+        ? (event: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
             event.preventDefault();
             event.stopPropagation();
+          }
+        : onClick,
+      onClickCapture: disabled
+        ? (event: React.MouseEvent<HTMLElement>) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onClickCapture?.(event);
           }
         : onClickCapture,
     },
@@ -314,13 +377,30 @@ function SidebarItem({
   if (href !== undefined) {
     const linkProps: AnchorHTMLAttributes<HTMLAnchorElement> = {
       ...(rest as AnchorHTMLAttributes<HTMLAnchorElement>),
-      href,
+      ...(disabled ? {} : { href }),
       target,
       rel,
-      onClickCapture: onClickCapture as
-        | MouseEventHandler<HTMLAnchorElement>
-        | undefined,
-      onClick: onClick as MouseEventHandler<HTMLAnchorElement> | undefined,
+      "aria-disabled": disabled ? "true" : rest["aria-disabled"],
+      tabIndex: disabled ? -1 : rest.tabIndex,
+      onClickCapture: disabled
+        ? (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            (
+              onClickCapture as
+                | MouseEventHandler<HTMLAnchorElement>
+                | undefined
+            )?.(event);
+          }
+        : (onClickCapture as
+            | MouseEventHandler<HTMLAnchorElement>
+            | undefined),
+      onClick: disabled
+        ? (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        : (onClick as MouseEventHandler<HTMLAnchorElement> | undefined),
       "aria-current": active ? "page" : rest["aria-current"],
       className: classes,
     };
@@ -384,24 +464,44 @@ function SidebarTrigger({
   mobile = false,
   className,
   onClick,
-  "aria-label": ariaLabel = "Toggle sidebar",
+  "aria-label": ariaLabel,
+  "aria-controls": ariaControls,
   children,
   ...rest
 }: SidebarTriggerProps) {
   const { open, toggle, mobileOpen, setMobileOpen } = useSidebar();
+  const ids = useContext(SidebarIdsContext);
+  const resolvedAriaLabel = useI18nMessage(
+    "toggleSidebar",
+    ariaLabel,
+    "Toggle sidebar",
+  );
   const expanded = mobile ? mobileOpen : open;
   const CollapseIcon = useIconOverride("chevronLeft", ChevronLeftIcon);
   const ExpandIcon = useIconOverride("chevronRight", ChevronRightIcon);
+  const resolvedControls =
+    ariaControls ??
+    (mobile ? (mobileOpen ? ids?.mobileSidebarId : undefined) : ids?.sidebarId);
+  const computedAriaLabel =
+    ariaLabel !== undefined
+      ? ariaLabel
+      : rest["aria-labelledby"] !== undefined || hasRenderableContent(children)
+        ? undefined
+        : resolvedAriaLabel;
 
   return (
     <button
       type="button"
       data-slot="sidebar-trigger"
-      aria-label={ariaLabel}
+      aria-label={computedAriaLabel}
+      aria-controls={resolvedControls}
       aria-expanded={expanded}
       className={className ? `${styles.trigger} ${className}` : styles.trigger}
       onClick={(event) => {
         onClick?.(event);
+        if (event.defaultPrevented) {
+          return;
+        }
         if (mobile) {
           setMobileOpen(!mobileOpen);
         } else {

@@ -10,12 +10,18 @@ import {
   type Ref,
   useCallback,
   useContext,
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
+import { hasRenderableContent } from "../shared/has-renderable-content.js";
+import { useMergedRefs } from "../shared/merge-refs.js";
+import { useIsomorphicLayoutEffect } from "../shared/use-isomorphic-layout-effect.js";
 import styles from "./segmented-control.module.css";
 
 export type SegmentedControlSize = "small" | "medium" | "large";
@@ -23,6 +29,7 @@ export type SegmentedControlSize = "small" | "medium" | "large";
 export interface SegmentedControlRootProps<Value extends string = string>
   extends Omit<HTMLAttributes<HTMLDivElement>, "defaultValue" | "onChange"> {
   ref?: Ref<HTMLDivElement>;
+  name?: string;
   value?: Value;
   defaultValue?: Value;
   onValueChange?: (value: Value) => void;
@@ -61,30 +68,6 @@ interface SegmentedControlContextValue {
 
 const SegmentedControlContext =
   createContext<SegmentedControlContextValue | null>(null);
-
-const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
-function attachRef<T>(ref: Ref<T> | undefined, node: T): () => void {
-  if (!ref) return () => {};
-  if (typeof ref === "function") {
-    const cleanup = ref(node);
-    return typeof cleanup === "function" ? cleanup : () => ref(null);
-  }
-  ref.current = node;
-  return () => {
-    ref.current = null;
-  };
-}
-
-function hasRenderableNode(node: ReactNode): boolean {
-  return (
-    node !== null &&
-    node !== undefined &&
-    typeof node !== "boolean" &&
-    node !== ""
-  );
-}
 
 function isContainerRtl(container: HTMLElement | null): boolean {
   if (!container) return false;
@@ -130,31 +113,41 @@ function collectEnabledItemValues(
 
 function SegmentedControlRoot<Value extends string = string>({
   ref,
+  name,
   value,
   defaultValue,
   onValueChange,
   size = "medium",
   fullWidth = false,
-  disabled = false,
+  disabled,
   "aria-disabled": ariaDisabled,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
   className,
   children,
   ...rest
 }: SegmentedControlRootProps<Value>) {
+  const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
+  const resolvedDisabled = Boolean(
+    disabled ?? field?.disabled ?? fieldsetDisabled,
+  );
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const mergedRootRef = useMergedRefs(rootRef, ref);
   const itemMapRef = useRef(new Map<HTMLButtonElement, RegisteredItem>());
   const hasInteractedRef = useRef(false);
   const hasInitializedDomRef = useRef(false);
   const isMountedRef = useRef(false);
 
   const staticEnabledValues = useMemo(
-    () => collectEnabledItemValues(children, disabled),
-    [children, disabled],
+    () => collectEnabledItemValues(children, resolvedDisabled),
+    [children, resolvedDisabled],
   );
   const [domEnabledValues, setDomEnabledValues] = useState<string[] | null>(
     null,
   );
-  const enabledValues = disabled
+  const enabledValues = resolvedDisabled
     ? []
     : (domEnabledValues ?? staticEnabledValues);
 
@@ -175,7 +168,7 @@ function SegmentedControlRoot<Value extends string = string>({
       const root = rootRef.current;
       if (!root) return;
       const nextEnabled: string[] = [];
-      if (!disabled) {
+      if (!resolvedDisabled) {
         for (const button of root.querySelectorAll<HTMLButtonElement>(
           '[data-slot="segmented-control-item"]',
         )) {
@@ -199,7 +192,7 @@ function SegmentedControlRoot<Value extends string = string>({
         setUncontrolledValue(nextEnabled[0]);
       }
     },
-    [defaultValue, disabled, isControlled],
+    [defaultValue, isControlled, resolvedDisabled],
   );
 
   const syncDomEnabledValuesRef = useRef(syncDomEnabledValues);
@@ -239,7 +232,7 @@ function SegmentedControlRoot<Value extends string = string>({
 
   const selectValue = useCallback(
     (nextValue: string) => {
-      if (disabled) return;
+      if (resolvedDisabled) return;
       if (nextValue === selectedValue) return;
       hasInteractedRef.current = true;
       if (!isControlled) {
@@ -247,12 +240,13 @@ function SegmentedControlRoot<Value extends string = string>({
       }
       onValueChange?.(nextValue as Value);
     },
-    [disabled, isControlled, onValueChange, selectedValue],
+    [isControlled, onValueChange, resolvedDisabled, selectedValue],
   );
 
   const handleItemKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (disabled || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (resolvedDisabled || event.altKey || event.ctrlKey || event.metaKey)
+        return;
       const root = rootRef.current;
       if (!root) return;
 
@@ -309,34 +303,22 @@ function SegmentedControlRoot<Value extends string = string>({
         selectValue(targetValue);
       }
     },
-    [disabled, selectValue],
+    [resolvedDisabled, selectValue],
   );
-
-  const mergedRootRef = useMemo(() => {
-    return (node: HTMLDivElement | null) => {
-      rootRef.current = node;
-      if (!node) return;
-      const clearExternal = attachRef(ref, node);
-      return () => {
-        clearExternal();
-        rootRef.current = null;
-      };
-    };
-  }, [ref]);
 
   const contextValue = useMemo<SegmentedControlContextValue>(
     () => ({
       selectedValue,
       tabStopValue,
-      disabled,
+      disabled: resolvedDisabled,
       selectValue,
       registerItem,
       handleItemKeyDown,
     }),
     [
-      disabled,
       handleItemKeyDown,
       registerItem,
+      resolvedDisabled,
       selectValue,
       selectedValue,
       tabStopValue,
@@ -354,11 +336,25 @@ function SegmentedControlRoot<Value extends string = string>({
         data-slot="segmented-control"
         data-size={size}
         data-full-width={fullWidth ? "" : undefined}
-        data-disabled={disabled ? "" : undefined}
-        aria-disabled={disabled ? true : ariaDisabled}
+        data-disabled={resolvedDisabled ? "" : undefined}
+        aria-disabled={resolvedDisabled ? true : ariaDisabled}
+        aria-labelledby={ariaLabelledBy ?? field?.labelId}
+        aria-describedby={mergeAriaDescribedBy(
+          ariaDescribedBy,
+          field?.describedBy,
+        )}
+        aria-invalid={ariaInvalid ?? (field?.invalid || undefined)}
         className={classes}
       >
         {children}
+        {name && selectedValue !== undefined ? (
+          <input
+            type="hidden"
+            name={name}
+            value={selectedValue}
+            disabled={resolvedDisabled}
+          />
+        ) : null}
       </div>
     </SegmentedControlContext.Provider>
   );
@@ -384,6 +380,7 @@ function SegmentedControlItem<Value extends string = string>({
   }
 
   const internalRef = useRef<HTMLButtonElement | null>(null);
+  const mergedItemRef = useMergedRefs(internalRef, ref);
   const { registerItem } = ctx;
   const isDisabled = ctx.disabled || disabled;
 
@@ -392,18 +389,6 @@ function SegmentedControlItem<Value extends string = string>({
     if (!node) return;
     return registerItem(node, value, isDisabled);
   }, [isDisabled, registerItem, value]);
-
-  const mergedItemRef = useMemo(() => {
-    return (node: HTMLButtonElement | null) => {
-      internalRef.current = node;
-      if (!node) return;
-      const clearExternal = attachRef(ref, node);
-      return () => {
-        clearExternal();
-        internalRef.current = null;
-      };
-    };
-  }, [ref]);
 
   const isSelected = ctx.selectedValue === value;
   const tabIndex = !isDisabled && ctx.tabStopValue === value ? 0 : -1;
@@ -440,7 +425,7 @@ function SegmentedControlItem<Value extends string = string>({
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >
-      {hasRenderableNode(icon) ? (
+      {hasRenderableContent(icon) ? (
         <span
           data-slot="segmented-control-item-icon"
           className={styles.icon}

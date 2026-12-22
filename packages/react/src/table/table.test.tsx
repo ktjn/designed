@@ -4,6 +4,7 @@ import { createRef, type RefObject, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { Checkbox } from "../checkbox/checkbox";
+import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { Table, type TableSortDirection } from "./table";
 
 function SortableDemo({ onSort }: { onSort: () => void }) {
@@ -396,6 +397,60 @@ describe("Table", () => {
 
     expect(
       screen.getByRole("button", { name: "Custom explicit label" }),
+    ).toBeTruthy();
+  });
+
+  it("respects aria-labelledby and I18nProvider messages on Table.ExpandButton", () => {
+    const { rerender } = render(
+      <I18nProvider
+        messages={{
+          expandRow: "Zeile aufklappen",
+          collapseRow: "Zeile zuklappen",
+        }}
+      >
+        <span id="row-heading">Invoice 42</span>
+        <Table>
+          <Table.Body>
+            <Table.Row>
+              <Table.Cell>
+                <Table.ExpandButton expanded={false} />
+                <Table.ExpandButton
+                  expanded={false}
+                  aria-labelledby="row-heading"
+                />
+              </Table.Cell>
+            </Table.Row>
+          </Table.Body>
+        </Table>
+      </I18nProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Zeile aufklappen" }),
+    ).toBeTruthy();
+    const labelledButton = screen.getByRole("button", { name: "Invoice 42" });
+    expect(labelledButton.hasAttribute("aria-label")).toBe(false);
+
+    rerender(
+      <I18nProvider
+        messages={{
+          expandRow: "Zeile aufklappen",
+          collapseRow: "Zeile zuklappen",
+        }}
+      >
+        <Table>
+          <Table.Body>
+            <Table.Row>
+              <Table.Cell>
+                <Table.ExpandButton expanded />
+              </Table.Cell>
+            </Table.Row>
+          </Table.Body>
+        </Table>
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Zeile zuklappen" }),
     ).toBeTruthy();
   });
 

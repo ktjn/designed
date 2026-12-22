@@ -30,14 +30,14 @@ function MenuRoot({ open, defaultOpen, onOpenChange, ...rest }: MenuRootProps) {
   return (
     <PortalActivityContext.Provider value={activity.active}>
       <BaseMenu.Root
+        {...rest}
         open={open}
         defaultOpen={defaultOpen}
         onOpenChange={(next, eventDetails) => {
-          activity.onOpenChange(next);
           onOpenChange?.(next, eventDetails);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
-        {...rest}
       />
     </PortalActivityContext.Provider>
   );
@@ -47,6 +47,7 @@ export interface MenuTriggerProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
   render?: ReactElement;
+  nativeButton?: boolean;
   children?: ReactNode;
 }
 

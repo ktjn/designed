@@ -2,7 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { I18nProvider } from "../designed-provider/i18n-provider";
 import { Field } from "../field/field";
+import { Fieldset } from "../fieldset/fieldset";
 import { FileUpload } from "./file-upload";
 
 describe("FileUpload", () => {
@@ -197,5 +199,151 @@ describe("FileUpload", () => {
       </Field>,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("filters selected files via accept and calls onFilesRejected in handleChange", () => {
+    const onFilesChange = vi.fn();
+    const onFilesRejected = vi.fn();
+    render(
+      <Field>
+        <Field.Label>Documents</Field.Label>
+        <FileUpload
+          multiple
+          accept=".pdf"
+          onFilesChange={onFilesChange}
+          onFilesRejected={onFilesRejected}
+        />
+      </Field>,
+    );
+    const input = screen.getByLabelText("Documents") as HTMLInputElement;
+    const pdf = new File(["pdf"], "report.pdf", { type: "application/pdf" });
+    const exe = new File(["bin"], "malware.exe", {
+      type: "application/x-msdownload",
+    });
+
+    fireEvent.change(input, { target: { files: [pdf, exe] } });
+    expect(onFilesChange).toHaveBeenCalledWith([pdf]);
+    expect(onFilesRejected).toHaveBeenCalledWith([exe]);
+  });
+
+  it("does not clear dragging state when dragleave enters a child element", () => {
+    render(<FileUpload aria-label="Documents" />);
+    const prompt = screen.getByText("Choose files or drag and drop");
+    const dropzone = prompt.closest(
+      '[data-slot="file-upload-dropzone"]',
+    ) as HTMLElement;
+
+    fireEvent.dragOver(dropzone);
+    expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+    fireEvent.dragLeave(dropzone, { relatedTarget: prompt });
+    expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+    fireEvent.dragLeave(dropzone, { relatedTarget: document.body });
+    expect(dropzone.hasAttribute("data-dragging")).toBe(false);
+  });
+
+  it("does not optimistically mutate input.files when controlled parent rejects dropped files", () => {
+    const syncedBatches: string[][] = [];
+    const originalDataTransfer = globalThis.DataTransfer;
+    class MockDataTransfer {
+      private list: File[] = [];
+      items = {
+        add: (file: File) => {
+          this.list.push(file);
+        },
+      };
+      get files() {
+        syncedBatches.push(this.list.map((f) => f.name));
+        return this.list as unknown as FileList;
+      }
+    }
+    globalThis.DataTransfer =
+      MockDataTransfer as unknown as typeof DataTransfer;
+    const filesSetter = vi
+      .spyOn(HTMLInputElement.prototype, "files", "set")
+      .mockImplementation(() => {});
+
+    try {
+      const initialFile = new File(["a"], "existing.pdf", {
+        type: "application/pdf",
+      });
+      const rejectedFile = new File(["b"], "rejected.pdf", {
+        type: "application/pdf",
+      });
+      const onFilesChange = vi.fn();
+      render(
+        <FileUpload
+          aria-label="Documents"
+          multiple
+          files={[initialFile]}
+          onFilesChange={onFilesChange}
+        />,
+      );
+      syncedBatches.length = 0;
+
+      const dropzone = screen
+        .getByText("Choose files or drag and drop")
+        .closest('[data-slot="file-upload-dropzone"]') as HTMLElement;
+      fireEvent.drop(dropzone, { dataTransfer: { files: [rejectedFile] } });
+
+      expect(onFilesChange).toHaveBeenCalledWith([initialFile, rejectedFile]);
+      expect(syncedBatches).not.toContainEqual([
+        "existing.pdf",
+        "rejected.pdf",
+      ]);
+    } finally {
+      filesSetter.mockRestore();
+      globalThis.DataTransfer = originalDataTransfer;
+    }
+  });
+
+  it("renders duplicate files without duplicate React key warnings", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const dupA = new File(["same"], "dup.txt", {
+        type: "text/plain",
+        lastModified: 1000,
+      });
+      const dupB = new File(["same"], "dup.txt", {
+        type: "text/plain",
+        lastModified: 1000,
+      });
+      render(<FileUpload aria-label="Documents" files={[dupA, dupB]} />);
+      expect(screen.getAllByText("dup.txt")).toHaveLength(2);
+      const keyWarnings = errorSpy.mock.calls.filter((args) =>
+        String(args[0]).includes("same key"),
+      );
+      expect(keyWarnings).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("renders numeric hint 0, uses I18nProvider chooseFiles, merges aria-describedby, and inherits Fieldset disabled", () => {
+    render(
+      <Fieldset disabled>
+        <FileUpload aria-label="Locked upload" />
+      </Fieldset>,
+    );
+    expect(
+      (screen.getByLabelText("Locked upload") as HTMLInputElement).disabled,
+    ).toBe(true);
+
+    render(
+      <I18nProvider messages={{ chooseFiles: "Välj filer" }}>
+        <Field>
+          <Field.Label>Docs</Field.Label>
+          <Field.Description>Max 5MB</Field.Description>
+          <FileUpload hint={0} aria-describedby="extra-desc" />
+        </Field>
+      </I18nProvider>,
+    );
+    expect(screen.getByText("Välj filer")).toBeTruthy();
+    expect(screen.getByText("0")).toBeTruthy();
+    const input = screen.getByLabelText("Docs");
+    const desc = screen.getByText("Max 5MB");
+    expect(input.getAttribute("aria-describedby")).toContain("extra-desc");
+    expect(input.getAttribute("aria-describedby")).toContain(desc.id);
   });
 });

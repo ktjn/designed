@@ -29,14 +29,14 @@ function ContextMenuRoot({
   return (
     <PortalActivityContext.Provider value={activity.active}>
       <BaseContextMenu.Root
+        {...rest}
         open={open}
         defaultOpen={defaultOpen}
         onOpenChange={(next, eventDetails) => {
-          activity.onOpenChange(next);
           onOpenChange?.(next, eventDetails);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
-        {...rest}
       />
     </PortalActivityContext.Provider>
   );
@@ -49,11 +49,21 @@ export interface ContextMenuTriggerProps
   children?: ReactNode;
 }
 
-function ContextMenuTrigger({ className, ...rest }: ContextMenuTriggerProps) {
+function ContextMenuTrigger({
+  render,
+  className,
+  ...rest
+}: ContextMenuTriggerProps) {
+  const classes = render
+    ? className
+    : className
+      ? `${styles.trigger} ${className}`
+      : styles.trigger;
   return (
     <BaseContextMenu.Trigger
       data-slot="context-menu-trigger"
-      className={className ? `${styles.trigger} ${className}` : styles.trigger}
+      render={render}
+      className={classes}
       {...rest}
     />
   );

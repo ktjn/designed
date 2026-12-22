@@ -15,7 +15,13 @@ import {
 } from "react";
 import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
+import { useMergedRefs } from "../shared/merge-refs.js";
 import styles from "./tag-input.module.css";
 
 export type TagInputRejectReason = "duplicate" | "invalid" | "max";
@@ -33,6 +39,7 @@ export interface TagInputProps
   defaultInputValue?: string;
   onInputValueChange?: (inputValue: string) => void;
   suggestions?: readonly string[];
+  suggestionsLabel?: string;
   delimiters?: readonly string[];
   allowDuplicates?: boolean;
   maxTags?: number;
@@ -49,18 +56,6 @@ function defaultGetRemoveLabel(tag: string): string {
   return `Remove ${tag}`;
 }
 
-function attachRef<T>(ref: Ref<T> | undefined, node: T): () => void {
-  if (!ref) return () => {};
-  if (typeof ref === "function") {
-    const cleanup = ref(node);
-    return typeof cleanup === "function" ? cleanup : () => ref(null);
-  }
-  ref.current = node;
-  return () => {
-    ref.current = null;
-  };
-}
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -69,7 +64,7 @@ function createDelimiterRegExp(delimiters: readonly string[]): RegExp | null {
   const nonEmpty = delimiters.filter((d) => d.length > 0);
   if (nonEmpty.length === 0) return null;
   const sorted = [...nonEmpty].sort((a, b) => b.length - a.length);
-  return new RegExp(sorted.map(escapeRegExp).join("|"), "g");
+  return new RegExp(sorted.map(escapeRegExp).join("|"));
 }
 
 export function TagInput({
@@ -81,6 +76,7 @@ export function TagInput({
   defaultInputValue = "",
   onInputValueChange,
   suggestions,
+  suggestionsLabel,
   delimiters = DEFAULT_DELIMITERS,
   allowDuplicates = false,
   maxTags,
@@ -89,6 +85,8 @@ export function TagInput({
   invalid,
   disabled,
   readOnly,
+  name,
+  required,
   id,
   className,
   wrapperClassName,
@@ -99,6 +97,7 @@ export function TagInput({
   onBlur,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
+  "aria-required": ariaRequired,
   ...rest
 }: TagInputProps) {
   const Icon = useIconOverride("close", CloseIcon);
@@ -107,15 +106,28 @@ export function TagInput({
     getRemoveLabel,
     defaultGetRemoveLabel,
   );
+  const resolvedSuggestionsLabel = useI18nMessage(
+    "suggestions",
+    suggestionsLabel,
+    "Suggestions",
+  );
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const resolvedId = useFieldControlId(id);
   const resolvedInvalid = invalid ?? field?.invalid ?? false;
-  const resolvedDisabled = disabled ?? field?.disabled ?? false;
+  const resolvedDisabled = Boolean(
+    disabled ?? field?.disabled ?? fieldsetDisabled,
+  );
+  const resolvedDescribedBy = mergeAriaDescribedBy(
+    ariaDescribedBy,
+    field?.describedBy,
+  );
   const isReadOnly = Boolean(readOnly);
   const isEditable = !resolvedDisabled && !isReadOnly;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const mergedInputRef = useMergedRefs(inputRef, ref);
   const listboxId = useId();
 
   const isTagsControlled = value !== undefined;
@@ -136,6 +148,7 @@ export function TagInput({
     () => createDelimiterRegExp(delimiters),
     [delimiters],
   );
+  const primaryDelimiter = delimiters.find((d) => d.length > 0) ?? ",";
 
   const commitTags = useCallback(
     (nextTags: string[]) => {
@@ -158,9 +171,12 @@ export function TagInput({
   );
 
   const addCandidates = useCallback(
-    (rawCandidates: readonly string[]): boolean => {
-      if (!isEditable) return false;
+    (
+      rawCandidates: readonly string[],
+    ): { addedAny: boolean; rejected: string[] } => {
+      if (!isEditable) return { addedAny: false, rejected: [] };
       const nextTags = [...tags];
+      const rejected: string[] = [];
       let addedAny = false;
 
       for (const raw of rawCandidates) {
@@ -169,14 +185,17 @@ export function TagInput({
 
         if (!allowDuplicates && nextTags.includes(candidate)) {
           onReject?.(candidate, "duplicate");
+          rejected.push(candidate);
           continue;
         }
         if (validate && !validate(candidate)) {
           onReject?.(candidate, "invalid");
+          rejected.push(candidate);
           continue;
         }
         if (maxTags !== undefined && nextTags.length >= maxTags) {
           onReject?.(candidate, "max");
+          rejected.push(candidate);
           continue;
         }
 
@@ -187,7 +206,7 @@ export function TagInput({
       if (addedAny) {
         commitTags(nextTags);
       }
-      return addedAny;
+      return { addedAny, rejected };
     },
     [
       allowDuplicates,
@@ -211,6 +230,7 @@ export function TagInput({
   );
 
   const hasSuggestions = suggestions !== undefined;
+  const isAtMaxTags = maxTags !== undefined && tags.length >= maxTags;
 
   const filteredSuggestions = useMemo(() => {
     if (!suggestions) return [];
@@ -222,11 +242,13 @@ export function TagInput({
     });
   }, [allowDuplicates, currentInputValue, suggestions, tags]);
 
-  const showSuggestions =
+  const canShowSuggestions =
     hasSuggestions &&
     isEditable &&
-    isSuggestionsOpen &&
+    !isAtMaxTags &&
     filteredSuggestions.length > 0;
+
+  const showSuggestions = canShowSuggestions && isSuggestionsOpen;
 
   const resolvedActiveIndex =
     showSuggestions &&
@@ -242,7 +264,7 @@ export function TagInput({
 
   const selectSuggestion = useCallback(
     (suggestion: string) => {
-      if (addCandidates([suggestion])) {
+      if (addCandidates([suggestion]).addedAny) {
         commitInputValue("");
         setActiveSuggestionIndex(-1);
       }
@@ -256,11 +278,16 @@ export function TagInput({
     const nextValue = event.target.value;
 
     if (delimiterRegex?.test(nextValue)) {
-      delimiterRegex.lastIndex = 0;
       const parts = nextValue.split(delimiterRegex);
       const remainder = parts.pop() ?? "";
-      addCandidates(parts);
-      commitInputValue(remainder);
+      const { rejected } = addCandidates(parts);
+      const preservedParts =
+        remainder.trim() !== "" ? [...rejected, remainder] : rejected;
+      commitInputValue(
+        preservedParts.length > 0
+          ? preservedParts.join(primaryDelimiter)
+          : remainder,
+      );
       setActiveSuggestionIndex(-1);
       return;
     }
@@ -297,6 +324,11 @@ export function TagInput({
         setActiveSuggestionIndex(-1);
         return;
       }
+    } else if (event.key === "ArrowDown" && canShowSuggestions) {
+      event.preventDefault();
+      setIsSuggestionsOpen(true);
+      setActiveSuggestionIndex(0);
+      return;
     }
 
     if (!isEditable) return;
@@ -313,7 +345,7 @@ export function TagInput({
 
       if (currentInputValue.trim() !== "") {
         event.preventDefault();
-        if (addCandidates([currentInputValue])) {
+        if (addCandidates([currentInputValue]).addedAny) {
           commitInputValue("");
           setActiveSuggestionIndex(-1);
         }
@@ -329,7 +361,7 @@ export function TagInput({
         }
         return;
       }
-      if (addCandidates([currentInputValue])) {
+      if (addCandidates([currentInputValue]).addedAny) {
         commitInputValue("");
         setActiveSuggestionIndex(-1);
       }
@@ -351,11 +383,9 @@ export function TagInput({
     if (event.defaultPrevented || !isEditable || !delimiterRegex) return;
 
     const pastedText = event.clipboardData.getData("text");
-    delimiterRegex.lastIndex = 0;
     if (!delimiterRegex.test(pastedText)) return;
 
     event.preventDefault();
-    delimiterRegex.lastIndex = 0;
     const input = event.currentTarget;
     const start = input.selectionStart ?? currentInputValue.length;
     const end = input.selectionEnd ?? currentInputValue.length;
@@ -364,8 +394,8 @@ export function TagInput({
       pastedText +
       currentInputValue.slice(end);
     const parts = combined.split(delimiterRegex);
-    addCandidates(parts);
-    commitInputValue("");
+    const { rejected } = addCandidates(parts);
+    commitInputValue(rejected.join(primaryDelimiter));
     setActiveSuggestionIndex(-1);
   };
 
@@ -392,18 +422,6 @@ export function TagInput({
     inputRef.current?.focus();
   };
 
-  const mergedInputRef = useMemo(() => {
-    return (node: HTMLInputElement | null) => {
-      inputRef.current = node;
-      if (!node) return;
-      const clearExternal = attachRef(ref, node);
-      return () => {
-        clearExternal();
-        inputRef.current = null;
-      };
-    };
-  }, [ref]);
-
   const rootClasses = [
     styles.root,
     resolvedInvalid ? styles.invalid : "",
@@ -414,6 +432,8 @@ export function TagInput({
   const inputClasses = [styles.input, className].filter(Boolean).join(" ");
 
   const tagCounts = new Map<string, number>();
+  const hiddenTagCounts = new Map<string, number>();
+  const suggestionCounts = new Map<string, number>();
 
   return (
     <div ref={containerRef} className={styles.container}>
@@ -460,13 +480,15 @@ export function TagInput({
           value={currentInputValue}
           disabled={resolvedDisabled}
           readOnly={readOnly}
+          required={Boolean(required && tags.length === 0)}
           role={hasSuggestions ? "combobox" : undefined}
           aria-autocomplete={hasSuggestions ? "list" : undefined}
           aria-expanded={hasSuggestions ? showSuggestions : undefined}
           aria-controls={showSuggestions ? listboxId : undefined}
           aria-activedescendant={activeOptionId}
-          aria-describedby={ariaDescribedBy ?? field?.describedBy}
+          aria-describedby={resolvedDescribedBy}
           aria-invalid={ariaInvalid ?? (resolvedInvalid || undefined)}
+          aria-required={ariaRequired ?? (required || undefined)}
           onChange={handleInputChange}
           onKeyDown={handleInputKeyDown}
           onPaste={handleInputPaste}
@@ -474,21 +496,38 @@ export function TagInput({
           onBlur={handleInputBlur}
         />
       </div>
+      {name
+        ? tags.map((tag) => {
+            const occurrence = hiddenTagCounts.get(tag) ?? 0;
+            hiddenTagCounts.set(tag, occurrence + 1);
+            return (
+              <input
+                key={`${tag}-${occurrence}`}
+                type="hidden"
+                name={name}
+                value={tag}
+                disabled={resolvedDisabled}
+              />
+            );
+          })
+        : null}
       {showSuggestions ? (
         <div
           id={listboxId}
           role="listbox"
-          aria-label="Suggestions"
+          aria-label={resolvedSuggestionsLabel}
           data-slot="tag-input-listbox"
           className={styles.listbox}
         >
           {filteredSuggestions.map((suggestion, index) => {
+            const occurrence = suggestionCounts.get(suggestion) ?? 0;
+            suggestionCounts.set(suggestion, occurrence + 1);
             const isHighlighted = index === resolvedActiveIndex;
             return (
               // biome-ignore lint/a11y/useKeyWithClickEvents: Keyboard navigation is handled on the combobox input via aria-activedescendant
               // biome-ignore lint/a11y/useFocusableInteractive: Options stay unfocusable by design; the combobox input owns focus and drives selection via aria-activedescendant
               <div
-                key={suggestion}
+                key={`${suggestion}-${occurrence}`}
                 id={`${listboxId}-option-${index}`}
                 role="option"
                 aria-selected={isHighlighted}

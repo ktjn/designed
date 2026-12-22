@@ -1,9 +1,13 @@
 const HEX_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const RGB_PATTERN = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i;
 const RGBA_PATTERN =
-  /^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*([01]|0?\.\d+)\s*\)$/i;
+  /^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(1(?:\.0+)?|0(?:\.\d+)?|\.\d+)\s*\)$/i;
 const HSL_PATTERN =
   /^hsl\(\s*(\d{1,3})\s*,\s*(\d{1,3})%\s*,\s*(\d{1,3})%\s*\)$/i;
+
+function isValidByte(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value <= 255;
+}
 
 function clampByte(value: number): number {
   return Math.min(255, Math.max(0, Math.round(value)));
@@ -50,18 +54,12 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 }
 
 export function isValidColor(value: string): boolean {
-  const trimmed = value.trim();
-  if (trimmed === "") return false;
-  return (
-    HEX_PATTERN.test(trimmed) ||
-    RGB_PATTERN.test(trimmed) ||
-    RGBA_PATTERN.test(trimmed) ||
-    HSL_PATTERN.test(trimmed)
-  );
+  return normalizeToHex(value) !== null;
 }
 
 export function normalizeToHex(value: string): string | null {
   const trimmed = value.trim();
+  if (trimmed === "") return null;
 
   if (HEX_PATTERN.test(trimmed)) {
     const hex = trimmed.slice(1);
@@ -77,25 +75,40 @@ export function normalizeToHex(value: string): string | null {
 
   const rgbMatch = trimmed.match(RGB_PATTERN);
   if (rgbMatch) {
-    const [, r, g, b] = rgbMatch;
-    return `#${toHexByte(Number(r))}${toHexByte(Number(g))}${toHexByte(
-      Number(b),
-    )}`;
+    const r = Number(rgbMatch[1]);
+    const g = Number(rgbMatch[2]);
+    const b = Number(rgbMatch[3]);
+    if (!isValidByte(r) || !isValidByte(g) || !isValidByte(b)) return null;
+    return `#${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}`;
   }
 
   const rgbaMatch = trimmed.match(RGBA_PATTERN);
   if (rgbaMatch) {
-    const [, r, g, b, a] = rgbaMatch;
-    const alphaByte = toHexByte(Number(a) * 255);
-    return `#${toHexByte(Number(r))}${toHexByte(Number(g))}${toHexByte(
-      Number(b),
-    )}${alphaByte}`;
+    const r = Number(rgbaMatch[1]);
+    const g = Number(rgbaMatch[2]);
+    const b = Number(rgbaMatch[3]);
+    const a = Number(rgbaMatch[4]);
+    if (
+      !isValidByte(r) ||
+      !isValidByte(g) ||
+      !isValidByte(b) ||
+      !Number.isFinite(a) ||
+      a < 0 ||
+      a > 1
+    ) {
+      return null;
+    }
+    const alphaByte = toHexByte(a * 255);
+    return `#${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}${alphaByte}`;
   }
 
   const hslMatch = trimmed.match(HSL_PATTERN);
   if (hslMatch) {
-    const [, h, s, l] = hslMatch;
-    const [r, g, b] = hslToRgb(Number(h), Number(s), Number(l));
+    const h = Number(hslMatch[1]);
+    const s = Number(hslMatch[2]);
+    const l = Number(hslMatch[3]);
+    if (h < 0 || h > 360 || s < 0 || s > 100 || l < 0 || l > 100) return null;
+    const [r, g, b] = hslToRgb(h, s, l);
     return `#${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}`;
   }
 

@@ -5,24 +5,16 @@
   width: 2.25rem;
   height: 1.25rem;
   flex-shrink: 0;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 9999px;
   background: var(--ds-color-border-control);
-  padding: 2px;
+  padding: 1px;
   cursor: pointer;
   transition: background-color 120ms ease;
 }
 
-.root:hover:not([data-disabled]) {
-  background: var(--ds-color-border-strong);
-}
-
 .root[data-checked] {
   background: var(--ds-color-action-primary-default);
-}
-
-.root[data-checked]:hover:not([data-disabled]) {
-  background: var(--ds-color-action-primary-hover);
 }
 
 .root[data-disabled] {
@@ -30,12 +22,25 @@
   cursor: not-allowed;
 }
 
+.root[data-invalid] {
+  border-color: var(--ds-color-action-danger-default);
+}
+
 .root:focus-visible {
   outline: 2px solid var(--ds-color-border-focus);
   outline-offset: 2px;
 }
 
+.root:hover:not([data-disabled]) {
+  background: var(--ds-color-border-strong);
+}
+
+.root[data-checked]:hover:not([data-disabled]) {
+  background: var(--ds-color-action-primary-hover);
+}
+
 .thumb {
+  box-sizing: border-box;
   width: 1rem;
   height: 1rem;
   border-radius: 9999px;
@@ -91,11 +96,15 @@
 
 @media (forced-colors: active) {
   .root {
-    border: 1px solid ButtonText;
+    border-color: ButtonText;
   }
 
   .root[data-checked] {
     border-color: Highlight;
+  }
+
+  .root:focus-visible {
+    outline-color: Highlight;
   }
 
   .thumb {

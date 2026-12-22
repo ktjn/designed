@@ -33,6 +33,7 @@
 
 @media (forced-colors: active) {
   .root {
+    forced-color-adjust: none;
     border: 1px solid CanvasText;
   }
 }

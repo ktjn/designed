@@ -75,6 +75,30 @@ describe("CheckboxCard", () => {
     expect(ref.current).toBeInstanceOf(HTMLLabelElement);
   });
 
+  it("forwards required, readOnly, indeterminate, size, invalid, aria-invalid, and aria-describedby to Checkbox", () => {
+    const { container } = render(
+      <CheckboxCard
+        label="Email notifications"
+        required
+        readOnly
+        indeterminate
+        size="large"
+        invalid
+        aria-describedby="card-hint"
+      />,
+    );
+    const checkbox = screen.getByRole("checkbox");
+    expect(checkbox.getAttribute("aria-required")).toBe("true");
+    expect(checkbox.getAttribute("aria-readonly")).toBe("true");
+    expect(checkbox.hasAttribute("data-indeterminate")).toBe(true);
+    expect(checkbox.className).toContain("large");
+    expect(checkbox.getAttribute("aria-invalid")).toBe("true");
+    expect(checkbox.getAttribute("aria-describedby")).toBe("card-hint");
+    const card = container.querySelector('[data-slot="checkbox-card"]');
+    expect(card?.getAttribute("aria-describedby")).toBeNull();
+    expect(card?.getAttribute("aria-invalid")).toBeNull();
+  });
+
   it("has no automatically detectable accessibility violations", async () => {
     const { container } = render(<CheckboxCard label="Email notifications" />);
     expect(await axe(container)).toHaveNoViolations();

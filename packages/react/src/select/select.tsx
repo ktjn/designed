@@ -14,7 +14,12 @@ import {
   useDialogPortalContainer,
   usePortalActivity,
 } from "../dialog/use-dialog-portal-container.js";
-import { useFieldContext, useFieldControlId } from "../field/field-context.js";
+import {
+  mergeAriaDescribedBy,
+  useFieldContext,
+  useFieldControlId,
+} from "../field/field-context.js";
+import { useFieldsetDisabled } from "../fieldset/fieldset-context.js";
 import type { ChangeEventDetails } from "../shared/change-event-details.js";
 import styles from "./select.module.css";
 
@@ -27,8 +32,8 @@ export interface SelectRootProps<
   Value = unknown,
   Multiple extends boolean | undefined = false,
 > {
-  value?: SelectValueType<Value, Multiple>;
-  defaultValue?: SelectValueType<Value, Multiple>;
+  value?: SelectValueType<Value, Multiple> | null;
+  defaultValue?: SelectValueType<Value, Multiple> | null;
   onValueChange?: (
     value:
       | SelectValueType<Value, Multiple>
@@ -61,19 +66,20 @@ function SelectRoot<
   ...rest
 }: SelectRootProps<Value, Multiple>) {
   const field = useFieldContext();
+  const fieldsetDisabled = useFieldsetDisabled();
   const activity = usePortalActivity(open, defaultOpen);
   return (
     <PortalActivityContext.Provider value={activity.active}>
       <BaseSelect.Root
-        disabled={disabled ?? field?.disabled}
+        disabled={disabled ?? field?.disabled ?? fieldsetDisabled}
         onValueChange={(value, eventDetails) =>
           onValueChange?.(value as never, eventDetails)
         }
         open={open}
         defaultOpen={defaultOpen}
         onOpenChange={(next, eventDetails) => {
-          activity.onOpenChange(next);
           onOpenChange?.(next, eventDetails);
+          activity.onOpenChange(next, eventDetails);
         }}
         onOpenChangeComplete={activity.onOpenChangeComplete}
         {...rest}
@@ -112,7 +118,10 @@ function SelectTrigger({
     <BaseSelect.Trigger
       data-slot="select-trigger"
       id={resolvedId}
-      aria-describedby={ariaDescribedBy ?? field?.describedBy}
+      aria-describedby={mergeAriaDescribedBy(
+        ariaDescribedBy,
+        field?.describedBy,
+      )}
       aria-invalid={ariaInvalid ?? (field?.invalid || undefined)}
       className={classes}
       {...rest}

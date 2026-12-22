@@ -8,6 +8,7 @@ import { Combobox } from "../combobox/combobox.js";
 import { CommandPalette } from "../command-palette/command-palette.js";
 import { ContextMenu } from "../context-menu/context-menu.js";
 import { DatePicker } from "../date-picker/date-picker.js";
+import { DirectionProvider } from "../direction-provider/direction-provider.js";
 import { Drawer } from "../drawer/drawer.js";
 import { Menu } from "../menu/menu.js";
 import { Popover } from "../popover/popover.js";
@@ -16,7 +17,10 @@ import { Select } from "../select/select.js";
 import { Toast } from "../toast/toast.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Dialog } from "./dialog.js";
-import { useDialogPortalContainer } from "./use-dialog-portal-container.js";
+import {
+  useDialogPortalContainer,
+  usePortalActivity,
+} from "./use-dialog-portal-container.js";
 
 function Probe({
   enabled = true,
@@ -30,9 +34,27 @@ function Probe({
   return <span hidden ref={scopeRef} />;
 }
 
+function CountingProbe({ onRender }: { onRender: () => void }) {
+  onRender();
+  const { scopeRef } = useDialogPortalContainer(true);
+  return <span hidden ref={scopeRef} />;
+}
+
+function ActivityProbe({
+  open,
+  onActivity,
+}: {
+  open?: boolean;
+  onActivity: (activity: ReturnType<typeof usePortalActivity>) => void;
+}) {
+  onActivity(usePortalActivity(open));
+  return null;
+}
+
 afterEach(() => {
   document.documentElement.removeAttribute("data-color-scheme");
   document.documentElement.removeAttribute("data-brand");
+  document.documentElement.removeAttribute("dir");
 });
 
 describe("useDialogPortalContainer", () => {
@@ -249,5 +271,188 @@ describe("useDialogPortalContainer", () => {
     expect(
       document.body.querySelectorAll('[data-slot="portal-theme-scope"]'),
     ).toHaveLength(0);
+  });
+
+  it("propagates dir from nested DirectionProvider and root documentElement onto portal hosts", async () => {
+    let latestContainer: HTMLElement | null | undefined;
+    const { rerender, unmount } = render(
+      <DirectionProvider direction="rtl">
+        <Probe
+          onContainer={(el) => {
+            latestContainer = el;
+          }}
+        />
+      </DirectionProvider>,
+    );
+
+    expect(latestContainer).toBeInstanceOf(HTMLElement);
+    expect(latestContainer?.getAttribute("dir")).toBe("rtl");
+    expect(
+      document.body.querySelectorAll('[data-slot="portal-theme-scope"]'),
+    ).toHaveLength(1);
+
+    rerender(
+      <DirectionProvider direction="ltr">
+        <Probe
+          onContainer={(el) => {
+            latestContainer = el;
+          }}
+        />
+      </DirectionProvider>,
+    );
+
+    await waitFor(() => {
+      expect(latestContainer?.getAttribute("dir")).toBe("ltr");
+    });
+
+    unmount();
+
+    document.documentElement.setAttribute("dir", "rtl");
+    render(
+      <Probe
+        onContainer={(el) => {
+          latestContainer = el;
+        }}
+      />,
+    );
+    expect(latestContainer).toBeUndefined();
+    expect(
+      document.body.querySelectorAll('[data-slot="portal-theme-scope"]'),
+    ).toHaveLength(0);
+  });
+
+  it("keeps the replaced host connected until React commits a dynamic scope switch", async () => {
+    let latestContainer: HTMLElement | null | undefined;
+    let previousHostWasConnectedDuringSwitch: boolean | undefined;
+    let initialHost: HTMLElement | undefined;
+
+    const { getByTestId } = render(
+      <div data-brand="editorial">
+        <div data-testid="inner">
+          <Probe
+            onContainer={(el) => {
+              if (!initialHost && el) {
+                initialHost = el;
+              } else if (initialHost && el && el !== initialHost) {
+                previousHostWasConnectedDuringSwitch = initialHost.isConnected;
+              }
+              latestContainer = el;
+            }}
+          />
+        </div>
+      </div>,
+    );
+
+    expect(initialHost).toBeInstanceOf(HTMLElement);
+
+    await act(async () => {
+      getByTestId("inner").setAttribute("data-color-scheme", "dark");
+    });
+
+    await waitFor(() => {
+      expect(latestContainer).not.toBe(initialHost);
+      expect(latestContainer?.getAttribute("data-color-scheme")).toBe("dark");
+      expect(latestContainer?.getAttribute("data-brand")).toBe("editorial");
+    });
+
+    expect(previousHostWasConnectedDuringSwitch).toBe(true);
+    expect(initialHost?.isConnected).toBe(false);
+    expect(
+      document.body.querySelectorAll('[data-slot="portal-theme-scope"]'),
+    ).toHaveLength(1);
+  });
+
+  it("does not trigger spurious re-renders when root theme attributes mutate without a nested scope", async () => {
+    let renders = 0;
+
+    render(
+      <CountingProbe
+        onRender={() => {
+          renders += 1;
+        }}
+      />,
+    );
+    const rendersAfterMount = renders;
+
+    await act(async () => {
+      document.documentElement.setAttribute("data-color-scheme", "dark");
+      await Promise.resolve();
+    });
+
+    expect(renders).toBe(rendersAfterMount);
+  });
+});
+
+describe("usePortalActivity", () => {
+  it("does not activate controlled closed overlays when onOpenChange(true) fires", () => {
+    let latestActivity: ReturnType<typeof usePortalActivity> | undefined;
+
+    const { rerender } = render(
+      <ActivityProbe
+        open={false}
+        onActivity={(activity) => {
+          latestActivity = activity;
+        }}
+      />,
+    );
+    expect(latestActivity?.active).toBe(false);
+
+    act(() => {
+      latestActivity?.onOpenChange(true);
+    });
+    expect(latestActivity?.active).toBe(false);
+
+    rerender(
+      <ActivityProbe
+        open={true}
+        onActivity={(activity) => {
+          latestActivity = activity;
+        }}
+      />,
+    );
+    expect(latestActivity?.active).toBe(true);
+
+    rerender(
+      <ActivityProbe
+        open={false}
+        onActivity={(activity) => {
+          latestActivity = activity;
+        }}
+      />,
+    );
+    expect(latestActivity?.active).toBe(true);
+
+    act(() => {
+      latestActivity?.onOpenChangeComplete(false);
+    });
+    expect(latestActivity?.active).toBe(false);
+  });
+
+  it("ignores canceled open events for uncontrolled overlays", () => {
+    let latestActivity: ReturnType<typeof usePortalActivity> | undefined;
+
+    render(
+      <ActivityProbe
+        onActivity={(activity) => {
+          latestActivity = activity;
+        }}
+      />,
+    );
+    expect(latestActivity?.active).toBe(false);
+
+    act(() => {
+      latestActivity?.onOpenChange(true, { isCanceled: true });
+    });
+    expect(latestActivity?.active).toBe(false);
+
+    act(() => {
+      latestActivity?.onOpenChange(true, { isCanceled: false });
+    });
+    expect(latestActivity?.active).toBe(true);
+
+    act(() => {
+      latestActivity?.onOpenChangeComplete(false);
+    });
+    expect(latestActivity?.active).toBe(false);
   });
 });

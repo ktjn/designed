@@ -77,6 +77,7 @@ describe("icon generation", () => {
       expect(openingTag).not.toMatch(/\swidth="/);
       expect(openingTag).not.toMatch(/\sheight="/);
       expect(openingTag).toContain("viewBox");
+      expect(markup).not.toContain('class="lucide');
     }
   });
 
@@ -187,6 +188,101 @@ describe("icon generation", () => {
     try {
       const { buildIconsFrom } = await import("../scripts/build-icons.ts");
       await expect(buildIconsFrom(dir, dir)).rejects.toThrow(/unsafe pattern/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    [
+      "leading-space href",
+      '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0" href=" https://evil.example/x.svg" /></svg>',
+    ],
+    [
+      "XML entity href",
+      '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0" href="&#104;ttps://evil.example/x.svg" /></svg>',
+    ],
+    [
+      "protocol-relative href",
+      '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0" href="//evil.example/x.svg" /></svg>',
+    ],
+    [
+      "data URI href",
+      '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0" href="data:image/svg+xml,<svg/>" /></svg>',
+    ],
+    [
+      "xlink:href attribute",
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><path d="M0 0" xlink:href="#a" /></svg>',
+    ],
+    [
+      "style element with @import",
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url("https://evil.example/a.css");</style><path d="M0 0" /></svg>',
+    ],
+    [
+      "SMIL set element",
+      '<svg xmlns="http://www.w3.org/2000/svg"><set attributeName="href" to="javascript:alert(1)" /></svg>',
+    ],
+    [
+      "inline style attribute",
+      '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0" style="fill:red" /></svg>',
+    ],
+    [
+      "non-fragment url() reference",
+      '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0" fill="url(https://evil.example/grad#a)" /></svg>',
+    ],
+    [
+      "disallowed use element",
+      '<svg xmlns="http://www.w3.org/2000/svg"><use /></svg>',
+    ],
+    [
+      "disallowed image element",
+      '<svg xmlns="http://www.w3.org/2000/svg"><image /></svg>',
+    ],
+    [
+      "disallowed foreignObject element",
+      '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject /></svg>',
+    ],
+  ])("refuses to process an SVG containing %s", async (_label, svg) => {
+    const dir = await mkdtemp(path.join(tmpdir(), "icons-fixture-"));
+    await writeFile(path.join(dir, "malicious.svg"), svg);
+    try {
+      const { buildIconsFrom } = await import("../scripts/build-icons.ts");
+      await expect(buildIconsFrom(dir, dir)).rejects.toThrow(/unsafe/i);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("allows safe vector elements with fragment url() references", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "icons-fixture-"));
+    await writeFile(
+      path.join(dir, "clipped.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><defs><clipPath id="c"><rect width="16" height="16" /></clipPath></defs><g clip-path="url(#c)"><path d="M0 0L16 16" stroke="currentColor" /></g></svg>',
+    );
+    try {
+      const { buildIconsFrom } = await import("../scripts/build-icons.ts");
+      const icons = await buildIconsFrom(dir, dir);
+      expect(icons.map((icon) => icon.name)).toEqual(["ClippedIcon"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("removes stale .tsx files from outDir without deleting .svg files", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "icons-fixture-"));
+    await writeFile(
+      path.join(dir, "fresh.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0L16 16" stroke="currentColor" /></svg>',
+    );
+    await writeFile(
+      path.join(dir, "ObsoleteIcon.tsx"),
+      "export function ObsoleteIcon() { return null; }\n",
+    );
+    try {
+      const { buildIconsFrom } = await import("../scripts/build-icons.ts");
+      await buildIconsFrom(dir, dir);
+      const entries = (await readdir(dir)).sort();
+      expect(entries).toEqual(["FreshIcon.tsx", "fresh.svg"]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

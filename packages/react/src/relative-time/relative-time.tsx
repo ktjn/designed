@@ -1,5 +1,6 @@
 import type { ComponentPropsWithRef } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocale } from "../designed-provider/i18n-provider.js";
 import styles from "./relative-time.module.css";
 
 export type RelativeTimeFormat = "long" | "short" | "narrow";
@@ -95,11 +96,28 @@ export function RelativeTime({
   className,
   ...rest
 }: RelativeTimeProps) {
+  const contextLocale = useLocale();
+  const resolvedLocale = locale ?? contextLocale;
   const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const ms = toTimestamp(date);
+  const explicitNowMs = now !== undefined ? toTimestamp(now) : undefined;
+  const hasValidExplicitNow =
+    explicitNowMs !== undefined && !Number.isNaN(explicitNowMs);
+
+  const prevDateMsRef = useRef(ms);
+  useEffect(() => {
+    if (Object.is(prevDateMsRef.current, ms)) {
+      return;
+    }
+    prevDateMsRef.current = ms;
+    if (!hasValidExplicitNow) {
+      setCurrentTime(Date.now());
+    }
+  }, [ms, hasValidExplicitNow]);
 
   useEffect(() => {
     if (
-      now !== undefined ||
+      hasValidExplicitNow ||
       refreshInterval === undefined ||
       !Number.isFinite(refreshInterval) ||
       refreshInterval <= 0
@@ -114,10 +132,9 @@ export function RelativeTime({
     return () => {
       globalThis.clearInterval(id);
     };
-  }, [now, refreshInterval]);
+  }, [hasValidExplicitNow, refreshInterval]);
 
   const classes = [styles.root, className].filter(Boolean).join(" ");
-  const ms = toTimestamp(date);
 
   if (Number.isNaN(ms)) {
     return (
@@ -131,20 +148,16 @@ export function RelativeTime({
     );
   }
 
-  const explicitNowMs = now !== undefined ? toTimestamp(now) : undefined;
-  const referenceMs =
-    explicitNowMs !== undefined && !Number.isNaN(explicitNowMs)
-      ? explicitNowMs
-      : currentTime;
+  const referenceMs = hasValidExplicitNow ? explicitNowMs : currentTime;
 
   const formattedText = formatter
     ? formatter(referenceMs - ms)
-    : formatRelativeTime(ms, referenceMs, locale, format, numeric);
+    : formatRelativeTime(ms, referenceMs, resolvedLocale, format, numeric);
   const resolvedTitle =
     title !== undefined
       ? title
       : showTitle
-        ? formatExactDateTime(ms, locale)
+        ? formatExactDateTime(ms, resolvedLocale)
         : undefined;
 
   return (
