@@ -2,11 +2,7 @@ import type { HTMLAttributes, ReactNode, Ref } from "react";
 import styles from "./timeline.module.css";
 
 export type TimelineBadgeVariant =
-  | "neutral"
-  | "info"
-  | "success"
-  | "warning"
-  | "danger";
+  "neutral" | "info" | "success" | "warning" | "danger";
 
 export interface TimelineRootProps extends HTMLAttributes<HTMLOListElement> {
   ref?: Ref<HTMLOListElement>;

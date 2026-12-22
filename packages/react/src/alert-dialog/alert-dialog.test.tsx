@@ -135,13 +135,23 @@ describe("AlertDialog", () => {
       <AlertDialog>
         <AlertDialog.Trigger
           nativeButton={false}
-          render={<span role="button">Open alert</span>}
+          render={
+            // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+            <span role="button" tabIndex={0}>
+              Open alert
+            </span>
+          }
         />
         <AlertDialog.Content>
           <AlertDialog.Title>Confirm action</AlertDialog.Title>
           <AlertDialog.Close
             nativeButton={false}
-            render={<span role="button">Dismiss alert</span>}
+            render={
+              // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+              <span role="button" tabIndex={0}>
+                Dismiss alert
+              </span>
+            }
           />
         </AlertDialog.Content>
       </AlertDialog>,

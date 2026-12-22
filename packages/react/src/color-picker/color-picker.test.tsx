@@ -159,7 +159,10 @@ describe("ColorPicker", () => {
       >
         <Field>
           <Field.Label>Accent color</Field.Label>
-          <ColorPicker defaultValue="#ff0000" presets={["#ff0000", "#00ff00"]} />
+          <ColorPicker
+            defaultValue="#ff0000"
+            presets={["#ff0000", "#00ff00"]}
+          />
         </Field>
       </I18nProvider>,
     );

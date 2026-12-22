@@ -39,7 +39,9 @@ export const OverflowPopoverInteraction: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const trigger = await canvas.findByRole("button", { name: /^\+\d+$/ });
+    const trigger = await canvas.findByRole("button", {
+      name: /\d+ more items?/,
+    });
     await expect(trigger).toBeInTheDocument();
 
     await userEvent.click(trigger);

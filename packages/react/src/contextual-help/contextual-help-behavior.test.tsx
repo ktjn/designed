@@ -107,7 +107,10 @@ vi.mock("../popover/popover.js", () => {
   }) {
     const generatedId = useId();
     const { registerDescription } = useContext(MockPopoverContext);
-    useEffect(() => registerDescription(generatedId), [generatedId]);
+    useEffect(
+      () => registerDescription(generatedId),
+      [generatedId, registerDescription],
+    );
     if (renderEl) {
       return cloneElement(
         renderEl as ReactElement<Record<string, unknown>>,

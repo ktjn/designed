@@ -26,6 +26,21 @@ function FocusManagedDrawer() {
   );
 }
 
+function ControlledDrawer() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open controlled</Button>
+      <Drawer open={open} onOpenChange={setOpen}>
+        <Drawer.Content>
+          <Drawer.Title>Controlled</Drawer.Title>
+          <Drawer.Close>Done</Drawer.Close>
+        </Drawer.Content>
+      </Drawer>
+    </>
+  );
+}
+
 function BasicDrawer({ side }: { side?: "right" | "left" | "bottom" }) {
   return (
     <Drawer>
@@ -176,20 +191,6 @@ describe("Drawer", () => {
 
   it("supports controlled open state", async () => {
     const user = userEvent.setup();
-    function ControlledDrawer() {
-      const [open, setOpen] = useState(false);
-      return (
-        <>
-          <Button onClick={() => setOpen(true)}>Open controlled</Button>
-          <Drawer open={open} onOpenChange={setOpen}>
-            <Drawer.Content>
-              <Drawer.Title>Controlled</Drawer.Title>
-              <Drawer.Close>Done</Drawer.Close>
-            </Drawer.Content>
-          </Drawer>
-        </>
-      );
-    }
 
     render(<ControlledDrawer />);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -236,13 +237,23 @@ describe("Drawer", () => {
       <Drawer>
         <Drawer.Trigger
           nativeButton={false}
-          render={<span role="button">Open span</span>}
+          render={
+            // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+            <span role="button" tabIndex={0}>
+              Open span
+            </span>
+          }
         />
         <Drawer.Content showCloseButton={false}>
           <Drawer.Title>Custom</Drawer.Title>
           <Drawer.Close
             nativeButton={false}
-            render={<span role="button">Close span</span>}
+            render={
+              // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+              <span role="button" tabIndex={0}>
+                Close span
+              </span>
+            }
           />
         </Drawer.Content>
       </Drawer>,

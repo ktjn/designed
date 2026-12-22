@@ -33,9 +33,7 @@ describe("Progress", () => {
     expect(screen.getByRole("progressbar", { name: "0" })).toBeTruthy();
     expect(
       container.querySelector('[data-slot="progress-value"]')?.textContent,
-    ).toBe(
-      new Intl.NumberFormat("de-DE", { style: "percent" }).format(0.5),
-    );
+    ).toBe(new Intl.NumberFormat("de-DE", { style: "percent" }).format(0.5));
   });
 
   it("has no automatically detectable accessibility violations", async () => {

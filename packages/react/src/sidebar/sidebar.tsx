@@ -342,11 +342,7 @@ function SidebarItem({
       "data-slot": "sidebar-item",
       "data-active": active ? "true" : undefined,
       ...rest,
-      ...(disabled
-        ? { href: undefined }
-        : href !== undefined
-          ? { href }
-          : {}),
+      ...(disabled ? { href: undefined } : href !== undefined ? { href } : {}),
       ...(target !== undefined && { target }),
       ...(rel !== undefined && { rel }),
       ...(nativeButton && { type, disabled }),
@@ -387,14 +383,10 @@ function SidebarItem({
             event.preventDefault();
             event.stopPropagation();
             (
-              onClickCapture as
-                | MouseEventHandler<HTMLAnchorElement>
-                | undefined
+              onClickCapture as MouseEventHandler<HTMLAnchorElement> | undefined
             )?.(event);
           }
-        : (onClickCapture as
-            | MouseEventHandler<HTMLAnchorElement>
-            | undefined),
+        : (onClickCapture as MouseEventHandler<HTMLAnchorElement> | undefined),
       onClick: disabled
         ? (event) => {
             event.preventDefault();

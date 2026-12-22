@@ -40,7 +40,11 @@ describe("Collapsible", () => {
     render(
       <Collapsible>
         <Collapsible.Trigger
-          render={<button type="button" className="custom-trigger">Toggle</button>}
+          render={
+            <button type="button" className="custom-trigger">
+              Toggle
+            </button>
+          }
         />
         <Collapsible.Panel>Body</Collapsible.Panel>
       </Collapsible>,

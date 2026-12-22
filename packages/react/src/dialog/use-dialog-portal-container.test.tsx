@@ -204,7 +204,7 @@ describe("useDialogPortalContainer", () => {
     ).toHaveLength(0);
   });
 
-  it("mounts zero body hosts for closed overlays inside a nested theme scope", () => {
+  it("mounts only Toast.Provider's always-on host for closed overlays inside a nested theme scope", () => {
     render(
       <div data-brand="editorial" data-density="compact">
         <Toast.Provider>
@@ -270,7 +270,7 @@ describe("useDialogPortalContainer", () => {
 
     expect(
       document.body.querySelectorAll('[data-slot="portal-theme-scope"]'),
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   });
 
   it("propagates dir from nested DirectionProvider and root documentElement onto portal hosts", async () => {

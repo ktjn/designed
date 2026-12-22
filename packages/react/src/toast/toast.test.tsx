@@ -232,9 +232,7 @@ describe("Toast", () => {
       </Toast.Provider>,
     );
 
-    await user.click(
-      screen.getByRole("button", { name: "Update preserving" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Update preserving" }));
     expect(await screen.findByText("Still uploading...")).toBeTruthy();
     const toastEl = document.querySelector('[data-slot="toast"]');
     expect(toastEl?.getAttribute("data-type")).toBe("warning");
@@ -284,7 +282,9 @@ describe("Toast", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Add zero" }));
-    expect(await screen.findByText("0", { selector: '[data-slot="toast-title"]' })).toBeTruthy();
+    expect(
+      await screen.findByText("0", { selector: '[data-slot="toast-title"]' }),
+    ).toBeTruthy();
     expect(
       screen.getByText("0", { selector: '[data-slot="toast-description"]' }),
     ).toBeTruthy();

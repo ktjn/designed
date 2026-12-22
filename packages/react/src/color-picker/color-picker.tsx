@@ -249,7 +249,8 @@ export function ColorPicker({
             {presets.map((preset, index) => {
               const isSelected =
                 normalizedPresets?.[index] === normalizedResolvedValue;
-              const isTabStop = isSelected || (!hasMatchingPreset && index === 0);
+              const isTabStop =
+                isSelected || (!hasMatchingPreset && index === 0);
               return (
                 // biome-ignore lint/a11y/useSemanticElements: color-picker preset grid intentionally renders a button with role="radio" inside role="radiogroup", matching SegmentedControl's pattern.
                 <button
@@ -278,9 +279,7 @@ export function ColorPicker({
           value={inputValue}
           disabled={resolvedDisabled}
           aria-label={colorValueLabel}
-          aria-invalid={
-            inputInvalid ? true : resolvedAriaInvalid
-          }
+          aria-invalid={inputInvalid ? true : resolvedAriaInvalid}
           aria-describedby={resolvedAriaDescribedBy}
           onChange={(event) => {
             setInputValue(event.target.value);

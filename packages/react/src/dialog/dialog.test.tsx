@@ -401,13 +401,23 @@ describe("Dialog", () => {
       <Dialog>
         <Dialog.Trigger
           nativeButton={false}
-          render={<span role="button">Open span</span>}
+          render={
+            // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+            <span role="button" tabIndex={0}>
+              Open span
+            </span>
+          }
         />
         <Dialog.Content showCloseButton={false}>
           <Dialog.Title>Custom trigger</Dialog.Title>
           <Dialog.Close
             nativeButton={false}
-            render={<span role="button">Close span</span>}
+            render={
+              // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+              <span role="button" tabIndex={0}>
+                Close span
+              </span>
+            }
           />
         </Dialog.Content>
       </Dialog>,

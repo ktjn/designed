@@ -394,6 +394,7 @@ export function CommandPalette<
                   }
                   const groupLabelId = `${listboxId}-group-${groupIndex}`;
                   return (
+                    // biome-ignore lint/a11y/useSemanticElements: ARIA listbox option group, not a form fieldset
                     <div
                       key={group}
                       role="group"

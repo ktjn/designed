@@ -7,6 +7,14 @@ import { Field } from "../field/field";
 import { Fieldset } from "../fieldset/fieldset";
 import { FileUpload } from "./file-upload";
 
+// jsdom has no DragEvent constructor, so fireEvent.dragLeave cannot carry
+// relatedTarget; dispatch a plain Event with the property patched on instead.
+function dragLeave(target: HTMLElement, relatedTarget: EventTarget | null) {
+  const event = new Event("dragleave", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "relatedTarget", { value: relatedTarget });
+  fireEvent(target, event);
+}
+
 describe("FileUpload", () => {
   it("selects files, removes one, and syncs remaining files via DataTransfer", async () => {
     const user = userEvent.setup();
@@ -236,10 +244,10 @@ describe("FileUpload", () => {
     fireEvent.dragOver(dropzone);
     expect(dropzone.hasAttribute("data-dragging")).toBe(true);
 
-    fireEvent.dragLeave(dropzone, { relatedTarget: prompt });
+    dragLeave(dropzone, prompt);
     expect(dropzone.hasAttribute("data-dragging")).toBe(true);
 
-    fireEvent.dragLeave(dropzone, { relatedTarget: document.body });
+    dragLeave(dropzone, document.body);
     expect(dropzone.hasAttribute("data-dragging")).toBe(false);
   });
 

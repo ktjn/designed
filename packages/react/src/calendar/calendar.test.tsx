@@ -435,7 +435,7 @@ describe("Calendar", () => {
     );
     expect(
       screen
-        .getByRole("button", { name: "2026-05-10" })
+        .getByRole("button", { name: calendarDay("2026-05-10") })
         .getAttribute("aria-pressed"),
     ).toBe("true");
 
@@ -449,12 +449,12 @@ describe("Calendar", () => {
     );
     expect(
       screen
-        .getByRole("button", { name: "2026-05-10" })
+        .getByRole("button", { name: calendarDay("2026-05-10") })
         .getAttribute("aria-pressed"),
     ).toBe("false");
     expect(
       screen
-        .getByRole("button", { name: "2026-05-12" })
+        .getByRole("button", { name: calendarDay("2026-05-12") })
         .hasAttribute("data-in-range"),
     ).toBe(false);
   });
@@ -472,18 +472,22 @@ describe("Calendar", () => {
     const user = userEvent.setup();
     render(<Calendar mode="range" defaultMonth="2026-05" />);
 
-    await user.click(screen.getByRole("button", { name: "2026-05-10" }));
-    await user.hover(screen.getByRole("button", { name: "2026-05-15" }));
+    await user.click(
+      screen.getByRole("button", { name: calendarDay("2026-05-10") }),
+    );
+    await user.hover(
+      screen.getByRole("button", { name: calendarDay("2026-05-15") }),
+    );
     expect(
       screen
-        .getByRole("button", { name: "2026-05-12" })
+        .getByRole("button", { name: calendarDay("2026-05-12") })
         .hasAttribute("data-in-range"),
     ).toBe(true);
 
     fireEvent.mouseLeave(screen.getByRole("table"));
     expect(
       screen
-        .getByRole("button", { name: "2026-05-12" })
+        .getByRole("button", { name: calendarDay("2026-05-12") })
         .hasAttribute("data-in-range"),
     ).toBe(false);
   });
@@ -492,7 +496,9 @@ describe("Calendar", () => {
     const { rerender } = render(
       <Calendar mode="range" rangeValue={{ start: "2026-01-10" }} />,
     );
-    expect(screen.getByRole("button", { name: "2026-01-10" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: calendarDay("2026-01-10") }),
+    ).toBeTruthy();
 
     rerender(
       <Calendar
@@ -500,7 +506,9 @@ describe("Calendar", () => {
         rangeValue={{ start: "2026-11-12", end: "2026-11-18" }}
       />,
     );
-    const nov12 = screen.getByRole("button", { name: "2026-11-12" });
+    const nov12 = screen.getByRole("button", {
+      name: calendarDay("2026-11-12"),
+    });
     expect(nov12.getAttribute("tabindex")).toBe("0");
     expect(nov12.getAttribute("aria-pressed")).toBe("true");
   });
@@ -513,7 +521,7 @@ describe("Calendar", () => {
         rangeValue={{ start: "2026-05-10", end: "2026-05-10" }}
       />,
     );
-    const day = screen.getByRole("button", { name: "2026-05-10" });
+    const day = screen.getByRole("button", { name: calendarDay("2026-05-10") });
     expect(day.getAttribute("aria-pressed")).toBe("true");
     expect(day.hasAttribute("data-selected")).toBe(true);
     expect(day.hasAttribute("data-range-start")).toBe(false);
@@ -562,11 +570,13 @@ describe("Calendar", () => {
     expect(onMonthChange).toHaveBeenCalledWith("2026-06");
     expect(
       screen
-        .getByRole("button", { name: "2026-05-15" })
+        .getByRole("button", { name: calendarDay("2026-05-15") })
         .getAttribute("tabindex"),
     ).toBe("0");
 
-    const may15 = screen.getByRole("button", { name: "2026-05-15" });
+    const may15 = screen.getByRole("button", {
+      name: calendarDay("2026-05-15"),
+    });
     may15.focus();
     await user.keyboard("{PageDown}");
     expect(onMonthChange).toHaveBeenLastCalledWith("2026-06");
@@ -579,22 +589,24 @@ describe("Calendar", () => {
       />,
     );
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "2026-06-15" }),
+      screen.getByRole("button", { name: calendarDay("2026-06-15") }),
     );
   });
 
   it("inverts ArrowLeft and ArrowRight stepping in RTL direction", async () => {
     const user = userEvent.setup();
     render(<Calendar dir="rtl" defaultValue="2026-05-15" />);
-    const may15 = screen.getByRole("button", { name: "2026-05-15" });
+    const may15 = screen.getByRole("button", {
+      name: calendarDay("2026-05-15"),
+    });
     may15.focus();
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "2026-05-16" }),
+      screen.getByRole("button", { name: calendarDay("2026-05-16") }),
     );
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "2026-05-15" }),
+      screen.getByRole("button", { name: calendarDay("2026-05-15") }),
     );
   });
 });

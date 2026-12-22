@@ -43,12 +43,9 @@ vi.mock("../popover/popover.js", () => {
   function Trigger({ render: renderEl }: { render?: ReactElement }) {
     const { open, onOpenChange } = useContext(MockPopoverContext);
     if (!renderEl) return null;
-    return cloneElement(
-      renderEl as ReactElement<{ onClick?: () => void }>,
-      {
-        onClick: () => onOpenChange?.(!open),
-      },
-    );
+    return cloneElement(renderEl as ReactElement<{ onClick?: () => void }>, {
+      onClick: () => onOpenChange?.(!open),
+    });
   }
 
   function Content({

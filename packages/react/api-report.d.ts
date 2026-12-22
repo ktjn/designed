@@ -26,7 +26,7 @@ export interface AccordionTriggerProps extends ButtonHTMLAttributes<HTMLButtonEl
     nativeButton?: boolean;
     children?: ReactNode;
 }
-declare function AccordionTrigger({ className, children, ...rest }: AccordionTriggerProps): import("react").JSX.Element;
+declare function AccordionTrigger({ render, className, children, ...rest }: AccordionTriggerProps): import("react").JSX.Element;
 export interface AccordionPanelProps extends HTMLAttributes<HTMLDivElement> {
     ref?: Ref<HTMLDivElement>;
     keepMounted?: boolean;
@@ -55,6 +55,7 @@ declare function AlertDialogRoot({ open, defaultOpen, onOpenChange, ...rest }: A
 export interface AlertDialogTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 declare function AlertDialogTrigger({ render, className, ...rest }: AlertDialogTriggerProps): import("react").JSX.Element;
@@ -78,6 +79,7 @@ declare function AlertDialogDescription({ className, ...rest }: AlertDialogDescr
 export interface AlertDialogCloseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 declare function AlertDialogClose({ render, className, ...rest }: AlertDialogCloseProps): import("react").JSX.Element;
@@ -388,11 +390,16 @@ export interface CheckboxCardProps extends Omit<LabelHTMLAttributes<HTMLLabelEle
     defaultChecked?: CheckboxProps["defaultChecked"];
     onCheckedChange?: CheckboxProps["onCheckedChange"];
     disabled?: boolean;
+    required?: boolean;
+    readOnly?: boolean;
+    indeterminate?: boolean;
+    size?: CheckboxProps["size"];
+    invalid?: boolean;
     name?: string;
     value?: string;
     children?: ReactNode;
 }
-export declare function CheckboxCard({ label, description, checked, defaultChecked, onCheckedChange, disabled, name, value, className, children, ...rest }: CheckboxCardProps): import("react").JSX.Element;
+export declare function CheckboxCard({ label, description, checked, defaultChecked, onCheckedChange, disabled, required, readOnly, indeterminate, size, invalid, name, value, className, children, "aria-invalid": ariaInvalid, "aria-describedby": ariaDescribedBy, ...rest }: CheckboxCardProps): import("react").JSX.Element;
 
 
 // ---- checkbox-group/checkbox-group.d.ts ----
@@ -406,10 +413,11 @@ export interface CheckboxGroupProps extends Omit<HTMLAttributes<HTMLDivElement>,
     onValueChange?: (value: string[], eventDetails?: ChangeEventDetails) => void;
     allValues?: string[];
     disabled?: boolean;
+    invalid?: boolean;
     orientation?: CheckboxGroupOrientation;
     children?: ReactNode;
 }
-export declare function CheckboxGroup({ disabled, orientation, onValueChange, className, ...rest }: CheckboxGroupProps): import("react").JSX.Element;
+export declare function CheckboxGroup({ disabled, invalid, orientation, onValueChange, className, children, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, "aria-labelledby": ariaLabelledBy, ...rest }: CheckboxGroupProps): import("react").JSX.Element;
 
 
 // ---- checkbox/checkbox.d.ts ----
@@ -422,6 +430,7 @@ export interface CheckboxProps extends Omit<HTMLAttributes<HTMLElement>, "defaul
     defaultChecked?: boolean;
     onCheckedChange?: (checked: boolean, eventDetails?: ChangeEventDetails) => void;
     disabled?: boolean;
+    invalid?: boolean;
     required?: boolean;
     readOnly?: boolean;
     indeterminate?: boolean;
@@ -430,7 +439,7 @@ export interface CheckboxProps extends Omit<HTMLAttributes<HTMLElement>, "defaul
     parent?: boolean;
     size?: CheckboxSize;
 }
-export declare function Checkbox({ ref, onCheckedChange, disabled, size, id, className, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: CheckboxProps): import("react").JSX.Element;
+export declare function Checkbox({ ref, onCheckedChange, disabled, invalid, size, id, className, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: CheckboxProps): import("react").JSX.Element;
 
 
 // ---- code-snippet/code-snippet.d.ts ----
@@ -464,7 +473,7 @@ export interface CollapsibleTriggerProps extends ButtonHTMLAttributes<HTMLButton
     nativeButton?: boolean;
     children?: ReactNode;
 }
-declare function CollapsibleTrigger({ className, children, ...rest }: CollapsibleTriggerProps): import("react").JSX.Element;
+declare function CollapsibleTrigger({ render, className, children, ...rest }: CollapsibleTriggerProps): import("react").JSX.Element;
 export interface CollapsiblePanelProps extends HTMLAttributes<HTMLDivElement> {
     ref?: Ref<HTMLDivElement>;
     keepMounted?: boolean;
@@ -497,7 +506,7 @@ export interface ColorPickerProps extends Omit<HTMLAttributes<HTMLDivElement>, "
     alignOffset?: number;
     collisionPadding?: number | Partial<Record<PopoverSide, number>>;
 }
-export declare function ColorPicker({ ref, value, defaultValue, onValueChange, presets, label, invalid, disabled, id, side, sideOffset, align, alignOffset, collisionPadding, className, "aria-describedby": ariaDescribedBy, "aria-label": ariaLabel, ...rest }: ColorPickerProps): import("react").JSX.Element;
+export declare function ColorPicker({ ref, value, defaultValue, onValueChange, presets, label, invalid, disabled, id, side, sideOffset, align, alignOffset, collisionPadding, className, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, "aria-label": ariaLabel, ...rest }: ColorPickerProps): import("react").JSX.Element;
 
 
 // ---- color-picker/color-utils.d.ts ----
@@ -640,7 +649,7 @@ export interface ContextMenuTriggerProps extends HTMLAttributes<HTMLDivElement> 
     render?: ReactElement;
     children?: ReactNode;
 }
-declare function ContextMenuTrigger({ className, ...rest }: ContextMenuTriggerProps): import("react").JSX.Element;
+declare function ContextMenuTrigger({ render, className, ...rest }: ContextMenuTriggerProps): import("react").JSX.Element;
 export interface ContextMenuContentProps extends HTMLAttributes<HTMLDivElement> {
     ref?: Ref<HTMLDivElement>;
     finalFocus?: OverlayFocusTarget;
@@ -796,6 +805,7 @@ export declare function useCopyToClipboard(resetMs?: number): {
 // ---- date-picker/date-picker.d.ts ----
 import type { InputHTMLAttributes, Ref } from "react";
 import { type CalendarMode, type CalendarRangeValue, type WeekdayIndex } from "../calendar/calendar.js";
+import type { ChangeEventDetails } from "../shared/change-event-details.js";
 export type DatePickerSide = "top" | "right" | "bottom" | "left";
 export type DatePickerAlign = "start" | "center" | "end";
 export type DatePickerSize = "small" | "medium" | "large";
@@ -827,8 +837,9 @@ export interface DatePickerProps extends Omit<InputHTMLAttributes<HTMLInputEleme
     align?: DatePickerAlign;
     alignOffset?: number;
     collisionPadding?: number | Partial<Record<DatePickerSide, number>>;
+    onOpenChange?: (open: boolean, eventDetails?: ChangeEventDetails) => void;
 }
-export declare function DatePicker({ ref, mode, value, defaultValue, onValueChange, rangeValue, defaultRangeValue, onRangeValueChange, min, max, locale, weekStartsOn, invalid, size, disabled, readOnly, placeholder, openCalendarLabel, previousMonthLabel, nextMonthLabel, isDateDisabled, formatValidationMessage, side, sideOffset, align, alignOffset, collisionPadding, id, className, onBlur, onKeyDown, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: DatePickerProps): import("react").JSX.Element;
+export declare function DatePicker({ ref, mode, value, defaultValue, onValueChange, rangeValue, defaultRangeValue, onRangeValueChange, min, max, locale, weekStartsOn, invalid, size, disabled, readOnly, placeholder, openCalendarLabel, previousMonthLabel, nextMonthLabel, isDateDisabled, formatValidationMessage, side, sideOffset, align, alignOffset, collisionPadding, onOpenChange, id, className, onBlur, onKeyDown, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: DatePickerProps): import("react").JSX.Element;
 
 
 // ---- description-list/description-list.d.ts ----
@@ -856,7 +867,7 @@ export { CSPProvider } from "@base-ui/react/csp-provider";
 
 
 // ---- designed-provider/designed-provider.d.ts ----
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { type I18nMessages } from "./i18n-provider.js";
 import { type IconOverrides } from "./icon-provider.js";
 export interface DesignedProviderProps {
@@ -874,16 +885,55 @@ export declare function DesignedProvider({ icons, messages, locale, cspNonce, di
 import { type ReactNode } from "react";
 export interface I18nMessages {
     close?: string;
+    clear?: string;
     dismiss?: string;
     previousMonth?: string;
     nextMonth?: string;
+    today?: string;
     openCalendar?: string;
     disabledDate?: string;
     empty?: string;
     remove?: string;
     getRemoveLabel?: (label: string) => string;
     locale?: string;
+    showPassword?: string;
+    hidePassword?: string;
+    clearSearch?: string;
+    moreActions?: string;
+    suggestions?: string;
+    confirm?: string;
+    cancel?: string;
+    help?: string;
+    information?: string;
+    copyCode?: string;
+    copied?: string;
+    copy?: string;
+    copyFailed?: string;
+    previous?: string;
+    next?: string;
+    pagination?: string;
+    breadcrumb?: string;
+    tableOfContents?: string;
+    loading?: string;
+    resizePanel?: string;
+    toggleSidebar?: string;
+    navigation?: string;
+    expandRow?: string;
+    collapseRow?: string;
+    commandPalette?: string;
+    commandPalettePlaceholder?: string;
+    searchCommands?: string;
+    colorPicker?: string;
+    presetColors?: string;
+    colorValue?: string;
+    notifications?: string;
+    decrease?: string;
+    increase?: string;
+    somethingWentWrong?: string;
+    tryAgain?: string;
+    chooseFiles?: string;
 }
+export declare const DEFAULT_I18N_MESSAGES: Required<Omit<I18nMessages, "locale">>;
 export declare function useI18nMessages(): I18nMessages;
 export declare function I18nProvider({ messages, children, }: {
     messages: I18nMessages;
@@ -923,6 +973,7 @@ declare function DialogRoot({ open, defaultOpen, onOpenChange, onOpenChangeCompl
 export interface DialogTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 declare function DialogTrigger({ render, className, ...rest }: DialogTriggerProps): import("react").JSX.Element;
@@ -949,6 +1000,7 @@ declare function DialogDescription({ className, ...rest }: DialogDescriptionProp
 export interface DialogCloseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 declare function DialogCloseButton({ render, className, ...rest }: DialogCloseProps): import("react").JSX.Element;
@@ -970,10 +1022,13 @@ boolean | HTMLElement | null | void);
 
 
 // ---- dialog/use-dialog-portal-container.d.ts ----
+export interface PortalActivityEventDetails {
+    isCanceled?: boolean;
+}
 export declare const PortalActivityContext: import("react").Context<boolean | undefined>;
 export declare function usePortalActivity(open?: boolean, defaultOpen?: boolean): {
     active: boolean;
-    onOpenChange: (next: boolean) => void;
+    onOpenChange: (next: boolean, eventDetails?: PortalActivityEventDetails) => void;
     onOpenChangeComplete: (next: boolean) => void;
 };
 export declare function useDialogPortalContainer(enabled?: boolean): {
@@ -1016,6 +1071,7 @@ export interface DrawerRootProps {
 export interface DrawerTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 export interface DrawerContentProps extends HTMLAttributes<HTMLDivElement> {
@@ -1039,6 +1095,7 @@ export interface DrawerDescriptionProps extends HTMLAttributes<HTMLParagraphElem
 export interface DrawerCloseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 declare function DrawerRoot({ open, defaultOpen, onOpenChange, onOpenChangeComplete, side, children, ...rest }: DrawerRootProps): import("react").JSX.Element;
@@ -1105,17 +1162,20 @@ export declare function ErrorBoundary(props: ErrorBoundaryProps): import("react"
 // ---- field/field-context.d.ts ----
 export interface FieldContextValue {
     controlId: string;
+    labelId?: string;
     descriptionId: string;
     errorId: string;
     describedBy: string | undefined;
     invalid: boolean;
     disabled: boolean;
     registerControlId: (id: string | undefined) => void;
-    registerDescription: (mounted: boolean) => void;
-    registerError: (mounted: boolean) => void;
+    registerLabel: (id: string) => () => void;
+    registerDescription: (id: string) => () => void;
+    registerError: (id: string) => () => void;
 }
 export declare const FieldContext: import("react").Context<FieldContextValue | null>;
 export declare function useFieldContext(): FieldContextValue | null;
+export declare function mergeAriaDescribedBy(...values: Array<string | undefined>): string | undefined;
 export declare function useFieldControlId(explicitId: string | undefined): string | undefined;
 
 
@@ -1143,7 +1203,7 @@ export interface FieldLabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
     ref?: Ref<HTMLLabelElement>;
     children?: ReactNode;
 }
-export declare function FieldLabel({ htmlFor, children, className, ...rest }: FieldLabelProps): import("react").JSX.Element;
+export declare function FieldLabel({ id, htmlFor, children, className, ...rest }: FieldLabelProps): import("react").JSX.Element;
 
 
 // ---- field/field.d.ts ----
@@ -1167,8 +1227,16 @@ export declare const Field: typeof FieldRoot & {
 export {};
 
 
+// ---- fieldset/fieldset-context.d.ts ----
+export interface FieldsetContextValue {
+    disabled: boolean;
+}
+export declare const FieldsetContext: import("react").Context<FieldsetContextValue>;
+export declare function useFieldsetDisabled(): boolean;
+
+
 // ---- fieldset/fieldset.d.ts ----
-import type { FieldsetHTMLAttributes, HTMLAttributes, ReactNode, Ref } from "react";
+import { type FieldsetHTMLAttributes, type HTMLAttributes, type ReactNode, type Ref } from "react";
 export interface FieldsetRootProps extends FieldsetHTMLAttributes<HTMLFieldSetElement> {
     ref?: Ref<HTMLFieldSetElement>;
     children?: ReactNode;
@@ -1553,6 +1621,7 @@ declare function MenuRoot({ open, defaultOpen, onOpenChange, ...rest }: MenuRoot
 export interface MenuTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 declare function MenuTrigger({ render, className, ...rest }: MenuTriggerProps): import("react").JSX.Element;
@@ -1864,7 +1933,7 @@ export interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputEl
     hideLabel?: string;
     invalid?: boolean;
 }
-export declare function PasswordInput({ ref, visible, defaultVisible, onVisibleChange, showLabel, hideLabel, invalid, className, ...rest }: PasswordInputProps): import("react").JSX.Element;
+export declare function PasswordInput({ ref, visible, defaultVisible, onVisibleChange, showLabel, hideLabel, invalid, disabled, className, ...rest }: PasswordInputProps): import("react").JSX.Element;
 
 
 // ---- popconfirm/popconfirm.d.ts ----
@@ -1880,7 +1949,9 @@ export interface PopconfirmProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
     cancelLabel?: string;
     confirmVariant?: PopconfirmConfirmVariant;
     onConfirm?: () => void | Promise<void>;
+    onConfirmError?: (error: unknown) => void;
     onCancel?: () => void;
+    nativeButton?: boolean;
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, eventDetails?: ChangeEventDetails) => void;
@@ -1891,7 +1962,7 @@ export interface PopconfirmProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
     collisionPadding?: number | Partial<Record<PopoverSide, number>>;
     children: ReactElement;
 }
-export declare function Popconfirm({ ref, title, description, confirmLabel, cancelLabel, confirmVariant, onConfirm, onCancel, open, defaultOpen, onOpenChange, side, sideOffset, align, alignOffset, collisionPadding, className, children, ...rest }: PopconfirmProps): import("react").JSX.Element;
+export declare function Popconfirm({ ref, title, description, confirmLabel, cancelLabel, confirmVariant, onConfirm, onConfirmError, onCancel, nativeButton, open, defaultOpen, onOpenChange, side, sideOffset, align, alignOffset, collisionPadding, className, children, ...rest }: PopconfirmProps): import("react").JSX.Element;
 
 
 // ---- popover/popover.d.ts ----
@@ -1908,6 +1979,7 @@ declare function PopoverRoot({ open, defaultOpen, onOpenChange, ...rest }: Popov
 export interface PopoverTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 declare function PopoverTrigger({ render, className, ...rest }: PopoverTriggerProps): import("react").JSX.Element;
@@ -1932,12 +2004,14 @@ export interface PopoverTitleProps extends HTMLAttributes<HTMLHeadingElement> {
 declare function PopoverTitle({ className, ...rest }: PopoverTitleProps): import("react").JSX.Element;
 export interface PopoverDescriptionProps extends HTMLAttributes<HTMLParagraphElement> {
     ref?: Ref<HTMLParagraphElement>;
+    render?: ReactElement;
     children?: ReactNode;
 }
-declare function PopoverDescription({ className, ...rest }: PopoverDescriptionProps): import("react").JSX.Element;
+declare function PopoverDescription({ render, className, ...rest }: PopoverDescriptionProps): import("react").JSX.Element;
 export interface PopoverCloseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>;
     render?: ReactElement;
+    nativeButton?: boolean;
     children?: ReactNode;
 }
 declare function PopoverClose({ render, className, ...rest }: PopoverCloseProps): import("react").JSX.Element;
@@ -1953,10 +2027,11 @@ export {};
 
 // ---- preview-card/preview-card.d.ts ----
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactElement, ReactNode, Ref } from "react";
+import type { ChangeEventDetails } from "../shared/change-event-details.js";
 export interface PreviewCardRootProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, eventDetails?: ChangeEventDetails) => void;
     children?: ReactNode;
 }
 declare function PreviewCardRoot({ open, defaultOpen, onOpenChange, ...rest }: PreviewCardRootProps): import("react").JSX.Element;
@@ -1967,7 +2042,7 @@ export interface PreviewCardTriggerProps extends AnchorHTMLAttributes<HTMLAnchor
     closeDelay?: number;
     children?: ReactNode;
 }
-declare function PreviewCardTrigger({ className, ...rest }: PreviewCardTriggerProps): import("react").JSX.Element;
+declare function PreviewCardTrigger({ render, className, ...rest }: PreviewCardTriggerProps): import("react").JSX.Element;
 export type PreviewCardSide = "top" | "right" | "bottom" | "left";
 export type PreviewCardAlign = "start" | "center" | "end";
 export interface PreviewCardContentProps extends HTMLAttributes<HTMLDivElement> {
@@ -1996,18 +2071,19 @@ export interface ProgressProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
     max?: number;
     label?: ReactNode;
     showValue?: boolean;
+    locale?: string;
 }
-export declare function Progress({ ref, value, min, max, label, showValue, className, ...rest }: ProgressProps): import("react").JSX.Element;
+export declare function Progress({ ref, value, min, max, label, showValue, locale, className, ...rest }: ProgressProps): import("react").JSX.Element;
 
 
 // ---- radio-card/radio-card.d.ts ----
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { type RadioGroupItemProps } from "../radio-group/radio-group.js";
 export interface RadioCardProps<Value = string> extends RadioGroupItemProps<Value> {
     label: ReactNode;
     description?: ReactNode;
 }
-export declare function RadioCard<Value = string>({ label, description, className, children, ...rest }: RadioCardProps<Value>): import("react").JSX.Element;
+export declare function RadioCard<Value = string>({ label, description, className, children, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, ...rest }: RadioCardProps<Value>): import("react").JSX.Element;
 
 
 // ---- radio-group/radio-group.d.ts ----
@@ -2020,18 +2096,19 @@ export interface RadioGroupProps<Value = string> extends Omit<HTMLAttributes<HTM
     defaultValue?: Value;
     onValueChange?: (value: Value, eventDetails?: ChangeEventDetails) => void;
     disabled?: boolean;
+    invalid?: boolean;
     required?: boolean;
     readOnly?: boolean;
     children?: ReactNode;
 }
-declare function RadioGroupRoot<Value = string>({ disabled, className, onValueChange, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: RadioGroupProps<Value>): import("react").JSX.Element;
+declare function RadioGroupRoot<Value = string>({ disabled, invalid, className, onValueChange, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: RadioGroupProps<Value>): import("react").JSX.Element;
 export interface RadioGroupItemProps<Value = string> extends Omit<LabelHTMLAttributes<HTMLLabelElement>, "value"> {
     ref?: Ref<HTMLLabelElement>;
     value: Value;
     disabled?: boolean;
     children?: ReactNode;
 }
-declare function RadioGroupItem<Value = string>({ value, disabled, className, children, ...rest }: RadioGroupItemProps<Value>): import("react").JSX.Element;
+declare function RadioGroupItem<Value = string>({ value, disabled, className, children, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, ...rest }: RadioGroupItemProps<Value>): import("react").JSX.Element;
 export declare const RadioGroup: typeof RadioGroupRoot & {
     Item: typeof RadioGroupItem;
 };
@@ -2099,7 +2176,7 @@ export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
     maxHeight?: number | string;
     children?: ReactNode;
 }
-export declare function ScrollArea({ ref, orientation, maxHeight, className, style, children, ...rest }: ScrollAreaProps): import("react").JSX.Element;
+export declare function ScrollArea({ ref, orientation, maxHeight, className, style, children, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, role, ...rest }: ScrollAreaProps): import("react").JSX.Element;
 
 
 // ---- search-input/search-input.d.ts ----
@@ -2113,7 +2190,7 @@ export interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElem
     clearLabel?: string;
     invalid?: boolean;
 }
-export declare function SearchInput({ ref, value, defaultValue, onValueChange, onClear, clearLabel, invalid, onKeyDown, className, ...rest }: SearchInputProps): import("react").JSX.Element;
+export declare function SearchInput({ ref, value, defaultValue, onValueChange, onClear, clearLabel, invalid, disabled, readOnly, onKeyDown, className, ...rest }: SearchInputProps): import("react").JSX.Element;
 
 
 // ---- segmented-control/segmented-control.d.ts ----
@@ -2121,6 +2198,7 @@ import { type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode, type Re
 export type SegmentedControlSize = "small" | "medium" | "large";
 export interface SegmentedControlRootProps<Value extends string = string> extends Omit<HTMLAttributes<HTMLDivElement>, "defaultValue" | "onChange"> {
     ref?: Ref<HTMLDivElement>;
+    name?: string;
     value?: Value;
     defaultValue?: Value;
     onValueChange?: (value: Value) => void;
@@ -2136,7 +2214,7 @@ export interface SegmentedControlItemProps<Value extends string = string> extend
     disabled?: boolean;
     children?: ReactNode;
 }
-declare function SegmentedControlRoot<Value extends string = string>({ ref, value, defaultValue, onValueChange, size, fullWidth, disabled, "aria-disabled": ariaDisabled, className, children, ...rest }: SegmentedControlRootProps<Value>): import("react").JSX.Element;
+declare function SegmentedControlRoot<Value extends string = string>({ ref, name, value, defaultValue, onValueChange, size, fullWidth, disabled, "aria-disabled": ariaDisabled, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, className, children, ...rest }: SegmentedControlRootProps<Value>): import("react").JSX.Element;
 declare function SegmentedControlItem<Value extends string = string>({ ref, value, icon, disabled, type, className, onClick, onKeyDown, children, ...rest }: SegmentedControlItemProps<Value>): import("react").JSX.Element;
 export declare const SegmentedControl: typeof SegmentedControlRoot & {
     Item: typeof SegmentedControlItem;
@@ -2150,8 +2228,8 @@ import type { OverlayFocusTarget } from "../dialog/overlay-focus.js";
 import type { ChangeEventDetails } from "../shared/change-event-details.js";
 type SelectValueType<Value, Multiple extends boolean | undefined> = Multiple extends true ? Value[] : Value;
 export interface SelectRootProps<Value = unknown, Multiple extends boolean | undefined = false> {
-    value?: SelectValueType<Value, Multiple>;
-    defaultValue?: SelectValueType<Value, Multiple>;
+    value?: SelectValueType<Value, Multiple> | null;
+    defaultValue?: SelectValueType<Value, Multiple> | null;
     onValueChange?: (value: SelectValueType<Value, Multiple> | (Multiple extends true ? never : null), eventDetails?: ChangeEventDetails) => void;
     multiple?: Multiple;
     open?: boolean;
@@ -2247,6 +2325,21 @@ export interface ChangeEventDetails {
 }
 
 
+// ---- shared/has-renderable-content.d.ts ----
+import { type ReactNode } from "react";
+export declare function hasRenderableContent(node: ReactNode): boolean;
+
+
+// ---- shared/merge-refs.d.ts ----
+import { type Ref, type RefCallback } from "react";
+export declare function useMergedRefs<T>(...refs: Array<Ref<T> | undefined>): RefCallback<T>;
+
+
+// ---- shared/use-isomorphic-layout-effect.d.ts ----
+import { useLayoutEffect } from "react";
+export declare const useIsomorphicLayoutEffect: typeof useLayoutEffect;
+
+
 // ---- sidebar/sidebar.d.ts ----
 import { type ButtonHTMLAttributes, type HTMLAttributes, type MouseEventHandler, type ReactElement, type ReactNode, type Ref } from "react";
 export interface UseSidebarResult {
@@ -2273,7 +2366,7 @@ export interface SidebarRootProps extends HTMLAttributes<HTMLElement> {
     mobileTitle?: string;
     children?: ReactNode;
 }
-declare function SidebarRoot({ mobileTitle, className, children, ...rest }: SidebarRootProps): import("react").JSX.Element;
+declare function SidebarRoot({ id, mobileTitle, className, children, ...rest }: SidebarRootProps): import("react").JSX.Element;
 export interface SidebarHeaderProps extends HTMLAttributes<HTMLDivElement> {
     ref?: Ref<HTMLDivElement>;
     children?: ReactNode;
@@ -2323,7 +2416,7 @@ export interface SidebarTriggerProps extends ButtonHTMLAttributes<HTMLButtonElem
     ref?: Ref<HTMLButtonElement>;
     mobile?: boolean;
 }
-declare function SidebarTrigger({ mobile, className, onClick, "aria-label": ariaLabel, children, ...rest }: SidebarTriggerProps): import("react").JSX.Element;
+declare function SidebarTrigger({ mobile, className, onClick, "aria-label": ariaLabel, "aria-controls": ariaControls, children, ...rest }: SidebarTriggerProps): import("react").JSX.Element;
 export declare const Sidebar: typeof SidebarRoot & {
     Provider: typeof SidebarProvider;
     Header: typeof SidebarHeader;
@@ -2362,9 +2455,10 @@ export interface SliderProps extends Omit<HTMLAttributes<HTMLDivElement>, "defau
     max?: number;
     step?: number;
     disabled?: boolean;
+    invalid?: boolean;
     name?: string;
 }
-export declare function Slider({ ref, value, defaultValue, onValueChange, min, max, step, disabled, name, id, className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: SliderProps): import("react").JSX.Element;
+export declare function Slider({ ref, value, defaultValue, onValueChange, min, max, step, disabled, invalid, name, id, className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: SliderProps): import("react").JSX.Element;
 
 
 // ---- spinner/spinner.d.ts ----
@@ -2386,7 +2480,7 @@ export interface SplitButtonProps extends Omit<ButtonProps, "render" | "children
     menu: ReactNode;
     children?: ReactNode;
 }
-export declare function SplitButton({ menuLabel, variant, size, menu, children, className, ...rest }: SplitButtonProps): import("react").JSX.Element;
+export declare function SplitButton({ menuLabel, variant, size, disabled, loading, menu, children, className, ...rest }: SplitButtonProps): import("react").JSX.Element;
 
 
 // ---- stack/stack.d.ts ----
@@ -2464,12 +2558,15 @@ export interface SwitchProps extends Omit<HTMLAttributes<HTMLElement>, "defaultC
     defaultChecked?: boolean;
     onCheckedChange?: (checked: boolean, eventDetails?: ChangeEventDetails) => void;
     disabled?: boolean;
+    invalid?: boolean;
     required?: boolean;
     readOnly?: boolean;
     name?: string;
+    value?: string;
+    uncheckedValue?: string;
     size?: SwitchSize;
 }
-export declare function Switch({ ref, onCheckedChange, disabled, size, id, className, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: SwitchProps): import("react").JSX.Element;
+export declare function Switch({ ref, onCheckedChange, disabled, invalid, size, id, className, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: SwitchProps): import("react").JSX.Element;
 
 
 // ---- table/table.d.ts ----
@@ -2527,7 +2624,7 @@ declare function TableRow({ selected, expanded, className, ...rest }: TableRowPr
 declare function TableHead({ scope, sortDirection, onSort, className, children, "aria-sort": ariaSort, ...rest }: TableHeadProps): import("react").JSX.Element;
 declare function TableCell({ className, ...rest }: TableCellProps): import("react").JSX.Element;
 declare function TableCaption({ className, ...rest }: TableCaptionProps): import("react").JSX.Element;
-declare function TableExpandButton({ ref, expanded, expandLabel, collapseLabel, className, type, "aria-label": ariaLabel, ...rest }: TableExpandButtonProps): import("react").JSX.Element;
+declare function TableExpandButton({ ref, expanded, expandLabel, collapseLabel, className, type, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, ...rest }: TableExpandButtonProps): import("react").JSX.Element;
 declare function TableExpandedRow({ ref, colSpan, open, className, cellClassName, children, ...rest }: TableExpandedRowProps): import("react").JSX.Element | null;
 export declare const Table: typeof TableRoot & {
     Header: typeof TableHeader;
@@ -2627,6 +2724,7 @@ export interface TagInputProps extends Omit<InputHTMLAttributes<HTMLInputElement
     defaultInputValue?: string;
     onInputValueChange?: (inputValue: string) => void;
     suggestions?: readonly string[];
+    suggestionsLabel?: string;
     delimiters?: readonly string[];
     allowDuplicates?: boolean;
     maxTags?: number;
@@ -2636,7 +2734,7 @@ export interface TagInputProps extends Omit<InputHTMLAttributes<HTMLInputElement
     getRemoveLabel?: (tag: string) => string;
     wrapperClassName?: string;
 }
-export declare function TagInput({ ref, value, defaultValue, onValueChange, inputValue, defaultInputValue, onInputValueChange, suggestions, delimiters, allowDuplicates, maxTags, validate, onReject, invalid, disabled, readOnly, id, className, wrapperClassName, getRemoveLabel, onKeyDown, onPaste, onFocus, onBlur, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...rest }: TagInputProps): import("react").JSX.Element;
+export declare function TagInput({ ref, value, defaultValue, onValueChange, inputValue, defaultInputValue, onInputValueChange, suggestions, suggestionsLabel, delimiters, allowDuplicates, maxTags, validate, onReject, invalid, disabled, readOnly, name, required, id, className, wrapperClassName, getRemoveLabel, onKeyDown, onPaste, onFocus, onBlur, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, "aria-required": ariaRequired, ...rest }: TagInputProps): import("react").JSX.Element;
 
 
 // ---- tag-overflow/tag-overflow.d.ts ----
@@ -2798,10 +2896,11 @@ export interface ToastProviderProps {
     timeout?: number;
     limit?: number;
     dismissLabel?: string;
+    viewportLabel?: string;
     position?: ToastPosition;
     className?: string;
 }
-declare function ToastProvider({ children, timeout, limit, dismissLabel, position, className, }: ToastProviderProps): import("react").JSX.Element;
+declare function ToastProvider({ children, timeout, limit, dismissLabel, viewportLabel, position, className, }: ToastProviderProps): import("react").JSX.Element;
 export declare function useToast(): UseToastResult;
 export declare const Toast: {
     Provider: typeof ToastProvider;
@@ -2824,7 +2923,7 @@ export interface ToggleGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, "
     loopFocus?: boolean;
     children?: ReactNode;
 }
-declare function ToggleGroupRoot({ value, defaultValue, onValueChange, multiple, disabled, orientation, loopFocus, className, children, ...rest }: ToggleGroupProps): import("react").JSX.Element;
+declare function ToggleGroupRoot({ value, defaultValue, onValueChange, multiple, disabled, orientation, loopFocus, className, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, children, ...rest }: ToggleGroupProps): import("react").JSX.Element;
 export declare const ToggleGroup: typeof ToggleGroupRoot & {
     Item: typeof Toggle;
 };
@@ -2961,7 +3060,7 @@ export interface TruncatedTextProps extends HTMLAttributes<HTMLSpanElement> {
     showTooltip?: boolean;
     children?: ReactNode;
 }
-export declare function TruncatedText({ ref, lines, showTooltip, className, children, ...rest }: TruncatedTextProps): import("react").JSX.Element;
+export declare function TruncatedText({ ref, lines, showTooltip, className, style, children, ...rest }: TruncatedTextProps): import("react").JSX.Element;
 
 
 // ---- visually-hidden/visually-hidden.d.ts ----

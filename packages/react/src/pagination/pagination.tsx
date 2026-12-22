@@ -94,9 +94,7 @@ export function Pagination({
         : resolvedAriaLabel;
 
   const safeTotal =
-    Number.isFinite(totalPages) && totalPages >= 1
-      ? Math.floor(totalPages)
-      : 1;
+    Number.isFinite(totalPages) && totalPages >= 1 ? Math.floor(totalPages) : 1;
   const safePage = Number.isFinite(page) ? Math.floor(page) : 1;
   const current = Math.min(Math.max(1, safePage), safeTotal);
   const safeSiblingCount =

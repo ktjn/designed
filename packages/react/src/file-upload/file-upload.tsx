@@ -22,6 +22,18 @@ import { hasRenderableContent } from "../shared/has-renderable-content.js";
 import { useMergedRefs } from "../shared/merge-refs.js";
 import styles from "./file-upload.module.css";
 
+let nextFileKeyId = 0;
+const fileKeyIds = new WeakMap<File, number>();
+
+function getFileKey(file: File): number {
+  let id = fileKeyIds.get(file);
+  if (id === undefined) {
+    id = nextFileKeyId++;
+    fileKeyIds.set(file, id);
+  }
+  return id;
+}
+
 export interface FileUploadProps
   extends Omit<
     InputHTMLAttributes<HTMLInputElement>,
@@ -237,7 +249,7 @@ export function FileUpload({
         <ul data-slot="file-upload-list" className={styles.list}>
           {currentFiles.map((file, index) => (
             <li
-              key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
+              key={getFileKey(file)}
               data-slot="file-upload-item"
               className={styles.item}
             >

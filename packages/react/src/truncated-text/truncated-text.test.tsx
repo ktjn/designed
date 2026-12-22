@@ -53,7 +53,9 @@ describe("TruncatedText", () => {
         rerender(<TruncatedText>Much longer overflowing text</TruncatedText>);
       });
       expect(
-        screen.getByText("Much longer overflowing text").getAttribute("tabindex"),
+        screen
+          .getByText("Much longer overflowing text")
+          .getAttribute("tabindex"),
       ).toBe("0");
     } finally {
       scrollSpy.mockRestore();

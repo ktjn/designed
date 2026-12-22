@@ -18,13 +18,7 @@ describe("Meter", () => {
   it("sanitizes non-finite and inverted bounds, renders numeric 0 label, and respects I18nProvider locale", () => {
     const { rerender } = render(
       <I18nProvider messages={{ locale: "de-DE" }}>
-        <Meter
-          value={Number.NaN}
-          min={50}
-          max={10}
-          label={0}
-          showValue
-        />
+        <Meter value={Number.NaN} min={50} max={10} label={0} showValue />
       </I18nProvider>,
     );
 
@@ -39,7 +33,9 @@ describe("Meter", () => {
       </I18nProvider>,
     );
     expect(
-      screen.getByRole("meter", { name: "Usage" }).getAttribute("aria-valuenow"),
+      screen
+        .getByRole("meter", { name: "Usage" })
+        .getAttribute("aria-valuenow"),
     ).toBe("100");
   });
 

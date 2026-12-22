@@ -257,7 +257,9 @@ describe("DatePicker", () => {
     }) as HTMLInputElement;
 
     await user.click(screen.getByRole("button", { name: "Choose date" }));
-    await user.click(await screen.findByRole("button", { name: "2026-05-20" }));
+    await user.click(
+      await screen.findByRole("button", { name: calendarDay("2026-05-20") }),
+    );
     expect(onValueChange).toHaveBeenCalledWith("2026-05-20");
     expect(input.value).toBe("2026-05-15");
 

@@ -1,11 +1,7 @@
 import type { RefObject } from "react";
 
 export type OverlayInteractionType =
-  | "mouse"
-  | "touch"
-  | "pen"
-  | "keyboard"
-  | "";
+  "mouse" | "touch" | "pen" | "keyboard" | "";
 
 export type OverlayFocusTarget =
   | boolean

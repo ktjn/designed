@@ -38,7 +38,8 @@ export function CheckboxGroup({
 }: CheckboxGroupProps) {
   const field = useFieldContext();
   const fieldsetDisabled = useFieldsetDisabled();
-  const resolvedDisabled = disabled ?? field?.disabled ?? (fieldsetDisabled || undefined);
+  const resolvedDisabled =
+    disabled ?? field?.disabled ?? (fieldsetDisabled || undefined);
   const resolvedInvalid = invalid ?? field?.invalid;
   const classes = [styles.root, className].filter(Boolean).join(" ");
   return (

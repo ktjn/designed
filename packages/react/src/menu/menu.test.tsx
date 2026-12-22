@@ -76,7 +76,12 @@ describe("Menu", () => {
       <Menu>
         <Menu.Trigger
           nativeButton={false}
-          render={<span role="button">Custom options</span>}
+          render={
+            // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+            <span role="button" tabIndex={0}>
+              Custom options
+            </span>
+          }
         />
         <Menu.Content>
           <Menu.Item>Edit</Menu.Item>

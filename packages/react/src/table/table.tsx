@@ -13,6 +13,7 @@ import type {
   TdHTMLAttributes,
   ThHTMLAttributes,
 } from "react";
+import { useI18nMessage } from "../designed-provider/i18n-provider.js";
 import { useIconOverride } from "../designed-provider/icon-provider.js";
 import styles from "./table.module.css";
 
@@ -192,22 +193,41 @@ function TableCaption({ className, ...rest }: TableCaptionProps) {
 function TableExpandButton({
   ref,
   expanded,
-  expandLabel = "Expand row",
-  collapseLabel = "Collapse row",
+  expandLabel,
+  collapseLabel,
   className,
   type = "button",
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   ...rest
 }: TableExpandButtonProps) {
   const Icon = useIconOverride("chevronRight", ChevronRightIcon);
+  const resolvedExpandLabel = useI18nMessage(
+    "expandRow",
+    expandLabel,
+    "Expand row",
+  );
+  const resolvedCollapseLabel = useI18nMessage(
+    "collapseRow",
+    collapseLabel,
+    "Collapse row",
+  );
   const classes = [styles.expandButton, className].filter(Boolean).join(" ");
+  const resolvedAriaLabel =
+    ariaLabel ??
+    (ariaLabelledBy
+      ? undefined
+      : expanded
+        ? resolvedCollapseLabel
+        : resolvedExpandLabel);
   return (
     <button
       ref={ref}
       type={type}
       data-slot="table-expand-button"
       aria-expanded={expanded}
-      aria-label={ariaLabel ?? (expanded ? collapseLabel : expandLabel)}
+      aria-label={resolvedAriaLabel}
+      aria-labelledby={ariaLabelledBy}
       data-expanded={expanded ? "" : undefined}
       className={classes}
       {...rest}

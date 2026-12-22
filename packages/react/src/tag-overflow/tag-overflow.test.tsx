@@ -123,9 +123,9 @@ describe("TagOverflow", () => {
 
     rerender(<TagOverflow items={items} max={-5} />);
     expect(screen.queryByText("Alpha")).toBeNull();
-    expect(screen.getByRole("button", { name: "3 more items" }).textContent).toBe(
-      "+3",
-    );
+    expect(
+      screen.getByRole("button", { name: "3 more items" }).textContent,
+    ).toBe("+3");
   });
 
   it("supports custom overflowLabel, overflowAriaLabel, and renderItem", () => {
@@ -193,9 +193,9 @@ describe("TagOverflow", () => {
     expect(screen.getAllByText("Alpha")).toHaveLength(1);
     expect(screen.getAllByText("Bravo")).toHaveLength(1);
     expect(screen.queryByText("Charlie")).toBeNull();
-    expect(screen.getByRole("button", { name: "1 more item" }).textContent).toBe(
-      "+1",
-    );
+    expect(
+      screen.getByRole("button", { name: "1 more item" }).textContent,
+    ).toBe("+1");
     expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
 
     containerWidth = 200;

@@ -55,12 +55,22 @@ describe("Popover", () => {
       <Popover>
         <Popover.Trigger
           nativeButton={false}
-          render={<span role="button">Custom info</span>}
+          render={
+            // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+            <span role="button" tabIndex={0}>
+              Custom info
+            </span>
+          }
         />
         <Popover.Content>
           <Popover.Close
             nativeButton={false}
-            render={<span role="button">Close</span>}
+            render={
+              // biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target
+              <span role="button" tabIndex={0}>
+                Close
+              </span>
+            }
           />
         </Popover.Content>
       </Popover>,

@@ -986,7 +986,9 @@ describe("Resizable", () => {
     expect(panels[0]?.style.flexBasis).toBe("30%");
     expect(panels[1]?.style.flexBasis).toBe("70%");
 
-    const root = container.querySelector<HTMLElement>('[data-slot="resizable"]');
+    const root = container.querySelector<HTMLElement>(
+      '[data-slot="resizable"]',
+    );
     if (!root) {
       throw new Error("Expected resizable root");
     }

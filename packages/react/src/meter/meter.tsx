@@ -31,7 +31,7 @@ export function Meter({
   const locale = useLocale();
   const safeMin = Number.isFinite(min) ? min : 0;
   const rawMax = Number.isFinite(max) ? max : 100;
-  const safeMax = rawMax >= safeMin ? rawMax : safeMin;
+  const safeMax = Math.max(rawMax, safeMin);
   const rawValue = Number.isFinite(value) ? value : safeMin;
   const safeValue = Math.min(safeMax, Math.max(safeMin, rawValue));
   const hasLabel = hasRenderableContent(label);

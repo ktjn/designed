@@ -74,6 +74,7 @@ export function CodeSnippet({
     <div data-slot="code-snippet-block" className={styles.block}>
       <pre
         className={styles.pre}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll overflowing code
         tabIndex={0}
         data-copyable={showCopyButton ? "" : undefined}
       >

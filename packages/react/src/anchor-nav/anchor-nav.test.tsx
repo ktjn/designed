@@ -131,7 +131,9 @@ describe("AnchorNav", () => {
               <AnchorNav.Link href="#late">Late</AnchorNav.Link>
             </AnchorNav.Item>
             <AnchorNav.Item>
-              <AnchorNav.Link href="https://example.com">External</AnchorNav.Link>
+              <AnchorNav.Link href="https://example.com">
+                External
+              </AnchorNav.Link>
             </AnchorNav.Item>
           </AnchorNav.List>
         </AnchorNav>
@@ -151,7 +153,10 @@ describe("AnchorNav", () => {
     expect(lateLink.getAttribute("aria-current")).toBe("location");
 
     const externalLink = screen.getByRole("link", { name: "External" });
-    const extEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
+    const extEvent = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+    });
     externalLink.dispatchEvent(extEvent);
     expect(extEvent.defaultPrevented).toBe(false);
 
@@ -160,7 +165,9 @@ describe("AnchorNav", () => {
         <AnchorNav>
           <AnchorNav.List>
             <AnchorNav.Item>
-              <AnchorNav.Link href="https://example.com">External</AnchorNav.Link>
+              <AnchorNav.Link href="https://example.com">
+                External
+              </AnchorNav.Link>
             </AnchorNav.Item>
           </AnchorNav.List>
         </AnchorNav>
@@ -201,7 +208,9 @@ describe("AnchorNav", () => {
     expect(
       screen.getByRole("navigation", { name: "Inhaltsverzeichnis" }),
     ).toBeTruthy();
-    const labelledNav = screen.getByRole("navigation", { name: "On this page" });
+    const labelledNav = screen.getByRole("navigation", {
+      name: "On this page",
+    });
     expect(labelledNav.hasAttribute("aria-label")).toBe(false);
   });
 

@@ -423,9 +423,7 @@ describe("CommandPalette", () => {
       </I18nProvider>,
     );
 
-    expect(
-      screen.getByRole("dialog", { name: "Befehlspalette" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Befehlspalette" })).toBeTruthy();
     const input = screen.getByRole<HTMLInputElement>("combobox", {
       name: "Befehle suchen",
     });

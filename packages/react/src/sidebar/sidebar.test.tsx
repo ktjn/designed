@@ -4,6 +4,11 @@ import { axe } from "vitest-axe";
 import { I18nProvider } from "../designed-provider/i18n-provider.js";
 import { Sidebar, useSidebar } from "./sidebar.js";
 
+function Broken() {
+  useSidebar();
+  return null;
+}
+
 describe("Sidebar", () => {
   it("toggles collapsed state via Sidebar.Trigger and notifies onOpenChange", () => {
     const onOpenChange = vi.fn();
@@ -78,18 +83,16 @@ describe("Sidebar", () => {
       name: "Seitenleiste umschalten",
     });
     expect(mobileTrigger.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getAllByRole("navigation", { name: "Main menu" })).toHaveLength(
-      1,
-    );
+    expect(
+      screen.getAllByRole("navigation", { name: "Main menu" }),
+    ).toHaveLength(1);
 
     fireEvent.click(mobileTrigger);
     expect(mobileTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("dialog", { name: "Navigation DE" })).toBeTruthy();
     expect(
-      screen.getByRole("dialog", { name: "Navigation DE" }),
-    ).toBeTruthy();
-    expect(screen.getAllByRole("navigation", { name: "Main menu" })).toHaveLength(
-      1,
-    );
+      screen.getAllByRole("navigation", { name: "Main menu" }),
+    ).toHaveLength(1);
     expect(await axe(document.body)).toHaveNoViolations();
   });
 
@@ -150,11 +153,6 @@ describe("Sidebar", () => {
   });
 
   it("throws when useSidebar is called outside Sidebar.Provider", () => {
-    function Broken() {
-      useSidebar();
-      return null;
-    }
-
     expect(() => render(<Broken />)).toThrow(
       "useSidebar must be used within Sidebar.Provider",
     );

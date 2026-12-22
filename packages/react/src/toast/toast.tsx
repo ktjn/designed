@@ -9,17 +9,10 @@ import { hasRenderableContent } from "../shared/has-renderable-content.js";
 import styles from "./toast.module.css";
 
 export type ToastVariant =
-  | "neutral"
-  | "info"
-  | "success"
-  | "warning"
-  | "danger";
+  "neutral" | "info" | "success" | "warning" | "danger";
 
 export type ToastPosition =
-  | "top-start"
-  | "top-end"
-  | "bottom-start"
-  | "bottom-end";
+  "top-start" | "top-end" | "bottom-start" | "bottom-end";
 
 export interface ToastActionOptions {
   label: string;

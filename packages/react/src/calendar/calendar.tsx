@@ -430,7 +430,8 @@ export function Calendar({
     );
   }
 
-  const isAtMinMonth = view.year < 100 || (view.year === 100 && view.month === 0);
+  const isAtMinMonth =
+    view.year < 100 || (view.year === 100 && view.month === 0);
   const isAtMaxMonth =
     view.year > 9999 || (view.year === 9999 && view.month === 11);
 
@@ -443,7 +444,8 @@ export function Calendar({
     setView(nextView);
     if (!isMonthControlled) {
       const currentFocused =
-        parseIsoDate(focusedIso) ?? new Date(Date.UTC(view.year, view.month, 1));
+        parseIsoDate(focusedIso) ??
+        new Date(Date.UTC(view.year, view.month, 1));
       const shifted = addMonthsClamped(currentFocused, delta);
       setFocusedIso(formatIsoDate(shifted));
     }

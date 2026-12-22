@@ -22,10 +22,10 @@ export function ColorSwatch({
   const classes = [styles.root, styles[size], className]
     .filter(Boolean)
     .join(" ");
-  const mergedStyle: CSSProperties & Record<string, string> = {
+  const mergedStyle = {
     ...style,
     "--color-swatch-value": value,
-  };
+  } as CSSProperties;
 
   return (
     <span

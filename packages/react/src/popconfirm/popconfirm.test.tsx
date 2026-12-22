@@ -98,7 +98,10 @@ describe("Popconfirm", () => {
   it("forwards nativeButton={false} for non-button trigger elements", () => {
     render(
       <Popconfirm title="Delete item?" nativeButton={false}>
-        <span role="button">Delete span</span>
+        {/* biome-ignore lint/a11y/useSemanticElements: tests custom non-button render target */}
+        <span role="button" tabIndex={0}>
+          Delete span
+        </span>
       </Popconfirm>,
     );
 
